@@ -274,6 +274,7 @@
   .email-capture.done > :not(.email-status) { display: none !important; }
   .email-capture.done .email-status { font-size: 15px; padding: 8px 0; }
   #world-purchase .r-card.c4 { grid-column: span 2; }
+  @media(max-width:580px){ #g-shpitzer-ltv-card { grid-column: 1 / -1; } }
   .hero-quick { display:inline-block; position:relative; z-index:1; margin-top:12px; font-size:13px; color:rgba(255,255,255,.85); }
   footer a { display:inline-block; padding:8px 4px; }
   .refi-estimate { background:#fffbf0; border:1.5px solid #ffe0b2; border-radius:12px; padding:12px 16px; font-size:13px; line-height:1.7; color:var(--mid); direction:rtl; margin-bottom:12px; }
@@ -592,7 +593,7 @@
       </div>
     </div>
 
-    <div class="sec">
+    <div class="sec" id="g-term-sec">
       <div class="sec-label">שלב 3 — תקופת ההלוואה</div>
       <div class="term-scale">
         <div class="term-track">
@@ -623,7 +624,7 @@
     </div>
 
     <div class="sec">
-      <div class="sec-label">שלב 4 — סכום ההלוואה המבוקש</div>
+      <div class="sec-label" id="g-amount-label">שלב 4 — סכום ההלוואה המבוקש</div>
       <div class="input-top">
         <span class="input-title">סכום הלוואה מבוקש</span>
         <span class="input-hint">150K – 10M ₪</span>
@@ -640,7 +641,7 @@
       <!-- Property value for LTV - always visible -->
       <div id="g-property-row" style="margin-top:18px;">
         <div class="input-top" style="margin-bottom:8px;">
-          <span class="input-title" style="font-size:13px;">שווי הנכס <span style="font-size:11px;font-weight:400;color:var(--light);">(לחישוב LTV)</span></span>
+          <span class="input-title" style="font-size:13px;">שווי הנכס <span id="g-prop-hint" style="font-size:11px;font-weight:400;color:var(--light);">(לחישוב LTV)</span></span>
         </div>
         <div class="input-wrap">
           <span class="i-symbol" style="font-size:16px;">₪</span>
@@ -878,13 +879,13 @@
             <div class="rc-val" id="refi-r-new">—</div>
             <div class="rc-sub">לחודש (הערכה)</div>
           </div>
-          <div class="refi-card saving">
-            <div class="rc-label">חיסכון חודשי</div>
+          <div class="refi-card saving" id="refi-monthly-card">
+            <div class="rc-label" id="refi-monthly-label">חיסכון חודשי</div>
             <div class="rc-val" id="refi-r-monthly-save">—</div>
             <div class="rc-sub">בחודש</div>
           </div>
-          <div class="refi-card saving">
-            <div class="rc-label">חיסכון שנתי</div>
+          <div class="refi-card saving" id="refi-annual-card">
+            <div class="rc-label" id="refi-annual-label">חיסכון שנתי</div>
             <div class="rc-val" id="refi-r-annual-save">—</div>
             <div class="rc-sub">בשנה</div>
           </div>
@@ -916,7 +917,7 @@
 
     <!-- Email capture — always visible -->
     <div class="email-capture" data-world="refi">
-        <div class="lead-title">רוצה בדיקת כדאיות מחזור ללא עלות? אופיר יחזור אליך</div>
+        <div class="lead-title">רוצה בדיקת כדאיות מחזור ללא עלות? נחזור אליך</div>
         <input type="text" id="r-name-input" class="email-input" placeholder="שם מלא" aria-label="שם מלא" autocomplete="name" dir="rtl" />
         <input type="tel" id="r-phone-input" class="email-input" placeholder="מספר נייד" aria-label="מספר נייד" autocomplete="tel" inputmode="tel" dir="rtl" />
         <input type="email" id="r-email-input" class="email-input" placeholder="מייל (לא חובה) — לקבלת סיכום החישוב" aria-label="כתובת מייל, לא חובה" autocomplete="email" dir="rtl" />
@@ -1143,6 +1144,11 @@ function calcRefi() {
   setRange(document.getElementById('refi-r-new'), newPayment);
   document.getElementById('refi-r-monthly-save').textContent = sign(monthlySave) + fmt(monthlySave) + ' ₪';
   document.getElementById('refi-r-annual-save').textContent = sign(annualSave) + fmt(annualSave) + ' ₪';
+  // A negative "saving" is really a higher payment: say so, in a neutral card
+  const up = monthlySave < 0;
+  document.getElementById('refi-monthly-label').textContent = up ? 'שינוי בהחזר החודשי' : 'חיסכון חודשי';
+  document.getElementById('refi-annual-label').textContent = up ? 'שינוי בהחזר השנתי' : 'חיסכון שנתי';
+  ['refi-monthly-card', 'refi-annual-card'].forEach(id => { const c = document.getElementById(id); c.classList.toggle('saving', !up); c.classList.toggle('neutral', up); });
   const totalCard = document.getElementById('refi-total-card');
   if (totalSave < 0) {
     document.getElementById('refi-r-total-label').textContent = refiNewTerm > termYears ? 'עלות הארכת התקופה' : 'עלות נוספת משוערת';
@@ -1176,8 +1182,7 @@ function calcRefi() {
     note.style.display = 'none';
   } else {
     hope.style.display = 'none';
-    note.textContent = msg;
-    note.style.display = msg ? 'block' : 'none';
+    note.style.display = 'none';
   }
 
   const range = v => fmt(Math.round(v * 0.97 / 10) * 10) + '–' + fmt(Math.round(v * 1.03 / 10) * 10) + ' ₪';
@@ -1193,7 +1198,9 @@ function calcRefi() {
       ['החזר חדש משוער', range(newPayment)],
       ['פריסה חדשה', refiNewTerm + ' שנה'],
       ['שינוי בהחזר החודשי', sign(monthlySave) + fmt(monthlySave) + ' ₪'],
-      [totalSave < 0 ? (refiNewTerm > termYears ? 'עלות הארכת התקופה' : 'עלות נוספת משוערת') : 'חיסכון כולל משוער', fmt(Math.abs(totalSave)) + ' ₪'],
+      totalSave < 0
+        ? [refiNewTerm > termYears ? 'עלות הארכת התקופה' : 'עלות נוספת משוערת', fmt(-totalSave) + ' ₪']
+        : ['חיסכון כולל משוער', fmt(Math.round(totalSave / 1000) * 1000) + ' ₪'],
     ],
   };
 
@@ -1209,93 +1216,84 @@ function updatePGrad(val) {
 }
 
 function calcPurchase() {
-  const raw = parseV($('p-main-input').value);
-  if (!raw) return;
-  const ltvPct = Math.round(pLtv*100), eqPct = 100-ltvPct;
-  let price, mortgage, equity, payment, income;
-  // Reset mortgage card label (will override in mortgage mode if needed)
-  const mortgageLbl = document.querySelector('#world-purchase .r-card.c1 .r-label');
-  if (mortgageLbl) mortgageLbl.textContent = 'משכנתה מקסימלית';
+  const c = P_MODES[pMode];
+  const entered = parseV($('p-main-input').value);
+  if (!entered) { LAST.purchase = null; setMsg('p-main-msg', 'הזן סכום כדי לראות את החישוב'); return; }
+  // Keep the value inside the calculator's range, and say so
+  const raw = clamp(entered, c.min, c.max);
+  setMsg('p-main-msg', entered > c.max ? 'הערך המקסימלי הוא ' + fmt(c.max) + ' ₪ — החישוב לפי ' + fmt(c.max) + ' ₪'
+                     : entered < c.min ? 'הערך המינימלי הוא ' + fmt(c.min) + ' ₪ — החישוב לפי ' + fmt(c.min) + ' ₪' : '');
+  const ltvPct = Math.round(pLtv*100);
+  const typeLabel = LTV_LABELS[String(pLtv)] || 'הדירה';
+  const perHK = pRatePerHK / 100000;
+  const pPropEl = $('p-property-input');
+  const prop = (pMode !== 'price' && pPropEl) ? Math.min(parseV(pPropEl.value), 100000000) : 0;
+  let price, mortgage, payment, mLabel = 'משכנתה מקסימלית', primarySub = '', wmsg = '';
+  const capWarn = (pr) => '<strong>מעל תקרת המימון:</strong> ב' + typeLabel + ' בנק ישראל מאפשר מימון של עד ' + ltvPct + '% משווי הנכס. על שווי של ' + fmt(pr) + ' ₪ המשכנתה המקסימלית היא כ-' + fmt(pr * pLtv) + ' ₪, ויידרש הון עצמי של כ-' + fmt(pr * (1 - pLtv)) + ' ₪. אופיר יבדוק איתך איך לסגור את הפער.';
 
-  if (pMode==='price') {
-    price=raw; mortgage=price*pLtv; equity=price-mortgage;
-    payment=(mortgage/100000)*pRatePerHK; income=payment/0.4;
-    // sync property input (hidden) so LTV calc is always correct
-    const pPropEl2 = $('p-property-input');
-    if (pPropEl2) pPropEl2.value = fmt(raw);
-    anim($('p-res-primary'), fmt(price)+' ₪');
-    $('p-res-primary-label').textContent='שווי הדירה';
-    $('p-res-primary-sub').textContent='נקודת הכניסה שלך';
-  } else if (pMode==='equity') {
-    equity=raw; price=equity/(1-pLtv); mortgage=price*pLtv;
-    payment=(mortgage/100000)*pRatePerHK; income=payment/0.4;
-    anim($('p-res-primary'), fmt(equity)+' ₪');
-    $('p-res-primary-label').textContent='הון עצמי שהזנת';
-    $('p-res-primary-sub').textContent=eqPct+'% — שווי דירה: '+fmt(price)+' ₪';
-  } else if (pMode==='income') {
-    income=raw; payment=income*0.4; mortgage=(payment/pRatePerHK)*100000;
-    price=mortgage/pLtv; equity=price-mortgage;
-    anim($('p-res-primary'), fmt(income)+' ₪');
-    $('p-res-primary-label').textContent='הכנסה פנויה נטו';
-    $('p-res-primary-sub').textContent='החזר מקסימלי: '+fmt(payment)+' ₪';
-  } else if (pMode==='payment') {
-    payment=raw; mortgage=(payment/pRatePerHK)*100000;
-    price=mortgage/pLtv; equity=price-mortgage; income=payment/0.4;
-    anim($('p-res-primary'), fmt(payment)+' ₪');
-    $('p-res-primary-label').textContent='החזר חודשי שהזנת';
-    $('p-res-primary-sub').textContent='שווי דירה: '+fmt(price)+' ₪';
+  if (pMode === 'price') {
+    price = raw; mortgage = price * pLtv;
+    if (pPropEl) pPropEl.value = fmt(raw);
+    primarySub = 'נקודת הכניסה שלך';
+  } else if (pMode === 'equity') {
+    if (prop > 0) {
+      // Property known: the mortgage is what the equity doesn't cover
+      price = prop; mortgage = Math.max(price - raw, 0); mLabel = 'משכנתה נדרשת';
+      if (raw >= price) wmsg = '<strong>שים לב:</strong> ההון העצמי שהזנת מכסה את כל שווי הדירה — אין צורך במשכנתה.';
+      else if (mortgage > price * pLtv + 1) wmsg = capWarn(price);
+    } else {
+      price = raw / (1 - pLtv); mortgage = price * pLtv;
+    }
+    primarySub = 'שווי דירה: ' + fmt(price) + ' ₪';
+  } else if (pMode === 'income' || pMode === 'payment') {
+    const maxPay = pMode === 'income' ? raw * 0.4 : raw;
+    const byPay = maxPay / perHK;
+    if (prop > 0) {
+      // The lower of: what the payment allows, and the financing cap on this property
+      price = prop; mortgage = Math.min(byPay, prop * pLtv);
+      primarySub = mortgage < byPay ? 'מוגבל לפי תקרת המימון (' + ltvPct + '%)' : 'מוגבל לפי יכולת ההחזר';
+    } else {
+      mortgage = byPay; price = mortgage / pLtv;
+      primarySub = pMode === 'income' ? 'החזר מקסימלי: ' + fmt(maxPay) + ' ₪' : 'שווי דירה: ' + fmt(price) + ' ₪';
+    }
   } else {
-    // mortgage mode
-    mortgage = raw;
-    const pPropElM = $('p-property-input');
-    const pPropValM = pPropElM ? parseV(pPropElM.value) : 0;
-    if (pPropValM > mortgage) {
-      price = pPropValM;
-      equity = price - mortgage;
+    mortgage = raw; mLabel = 'משכנתה מבוקשת';
+    if (prop > mortgage) {
+      price = prop;
+      if (mortgage > price * pLtv + 1) wmsg = capWarn(price);
     } else {
       price = mortgage / pLtv;
-      equity = price - mortgage;
+      if (prop > 0) wmsg = '<strong>שים לב:</strong> שווי הדירה שהוזן נמוך מסכום המשכנתה, ולכן לא נכלל בחישוב. כדאי לבדוק את הנתון.';
     }
-    payment = (mortgage/100000)*pRatePerHK; income = payment/0.4;
-    anim($('p-res-primary'), fmt(mortgage)+' ₪');
-    $('p-res-primary-label').textContent = 'משכנתה מבוקשת';
-    $('p-res-primary-sub').textContent = 'שווי דירה: '+fmt(price)+' ₪';
-    if (mortgageLbl) mortgageLbl.textContent = 'משכנתה מבוקשת';
+    primarySub = 'שווי דירה: ' + fmt(price) + ' ₪';
   }
 
+  payment = mortgage * perHK;
+  const income = payment / 0.4;
+  const equity = Math.max(price - mortgage, 0);
+  const ltv = price > 0 ? mortgage / price * 100 : 0;
+  const ltvTxt = ltv.toFixed(1), eqTxt = (100 - ltv).toFixed(1);
+
+  const primaryLabel = { price:'שווי הדירה', equity:'הון עצמי שהזנת', income:'הכנסה פנויה נטו', payment:'החזר חודשי שהזנת', mortgage:'משכנתה מבוקשת' }[pMode];
+  anim($('p-res-primary'), fmt(raw)+' ₪');
+  $('p-res-primary-label').textContent = primaryLabel;
+  $('p-res-primary-sub').textContent = primarySub;
+  const mortgageLbl = document.querySelector('#world-purchase .r-card.c1 .r-label');
+  if (mortgageLbl) mortgageLbl.textContent = mLabel;
   anim($('p-res-mortgage'), fmt(mortgage)+' ₪');
   anim($('p-res-equity'),   fmt(equity)+' ₪');
   setRange($('p-res-payment'), payment);
   anim($('p-res-income'),   fmt(income)+' ₪');
+  // In income mode the income card would only repeat what was entered
+  $('p-res-income').closest('.r-card').style.display = pMode === 'income' ? 'none' : '';
+  $('p-res-payment').closest('.r-card').style.gridColumn = pMode === 'income' ? 'span 2' : '';
   $('p-res-payment-sub').textContent = pTermLabel;
-  // LTV: use property input as price source (only when it is a realistic value)
-  const pPropEl = $('p-property-input');
-  const pPropRaw = pPropEl ? parseV(pPropEl.value) : 0;
-  const pPropVal = pPropRaw > mortgage ? pPropRaw : 0;
-  const pDisplayPrice = (pPropVal > 0) ? pPropVal : price;
-  // If property value entered and NOT mortgage mode, recalculate equity
-  if (pPropVal > mortgage && pMode !== 'mortgage') {
-    equity = pPropVal - mortgage;
-    anim($('p-res-equity'), fmt(equity)+' ₪');
-  }
-  const pLtvPct = (mortgage / pDisplayPrice * 100).toFixed(1);
-  const pEqPct = (100 - parseFloat(pLtvPct)).toFixed(1);
-  anim($('p-res-ltv-pct'), pLtvPct+'%');
-  $('p-res-ltv-detail').textContent = 'משכנתה '+fmt(mortgage)+' ₪ מתוך שווי '+fmt(pDisplayPrice)+' ₪';
-  $('p-res-ltv-sub').textContent    = pLtvPct+'% — שווי: '+fmt(pDisplayPrice)+' ₪';
-  $('p-res-equity-sub').textContent = pEqPct+'% — שווי: '+fmt(pDisplayPrice)+' ₪';
-  if (pMode !== 'price') $('p-res-primary-sub').textContent = pMode==='income' ? 'החזר מקסימלי: '+fmt(payment)+' ₪' : 'שווי דירה: '+fmt(pDisplayPrice)+' ₪';
+  anim($('p-res-ltv-pct'), ltvTxt+'%');
+  $('p-res-ltv-detail').textContent = 'משכנתה '+fmt(mortgage)+' ₪ מתוך שווי '+fmt(price)+' ₪';
+  $('p-res-ltv-sub').textContent    = ltvTxt+'% — שווי: '+fmt(price)+' ₪';
+  $('p-res-equity-sub').textContent = eqTxt+'% — שווי: '+fmt(price)+' ₪';
 
-  // Warn when the requested financing is above the Bank of Israel cap
   const warn = $('p-ltv-warn');
-  const typeLabel = LTV_LABELS[String(pLtv)] || 'הדירה';
-  let wmsg = '';
-  if (pPropRaw > 0 && pPropRaw <= mortgage && pMode !== 'price') {
-    wmsg = '<strong>שים לב:</strong> שווי הדירה שהוזן נמוך מסכום המשכנתה, ולכן לא נכלל בחישוב. כדאי לבדוק את הנתון.';
-  } else if (parseFloat(pLtvPct) > ltvPct + 0.05) {
-    const maxM = pDisplayPrice * pLtv;
-    wmsg = '<strong>מעל תקרת המימון:</strong> ב' + typeLabel + ' בנק ישראל מאפשר מימון של עד ' + ltvPct + '% משווי הנכס. על שווי של ' + fmt(pDisplayPrice) + ' ₪ המשכנתה המקסימלית היא כ-' + fmt(maxM) + ' ₪, ויידרש הון עצמי של כ-' + fmt(pDisplayPrice - maxM) + ' ₪. אופיר יבדוק איתך איך לסגור את הפער.';
-  }
   warn.innerHTML = wmsg; warn.style.display = wmsg ? 'block' : 'none';
 
   const modeLabel = { price:'שווי הדירה', equity:'הון עצמי', income:'הכנסה פנויה', payment:'החזר חודשי רצוי', mortgage:'משכנתה מבוקשת' }[pMode];
@@ -1303,17 +1301,17 @@ function calcPurchase() {
     inputs: [
       ['סוג רכישה', typeLabel],
       ['נקודת התחלה', modeLabel + ': ' + fmt(raw) + ' ₪'],
-      ...(pPropRaw > 0 && pMode !== 'price' ? [['שווי דירה שהוזן', fmt(pPropRaw) + ' ₪']] : []),
+      ...(prop > 0 ? [['שווי דירה שהוזן', fmt(prop) + ' ₪']] : []),
       ['תקופה', pTermLabel],
     ],
     results: [
-      ['שווי דירה', fmt(pDisplayPrice) + ' ₪'],
-      [mortgageLbl ? mortgageLbl.textContent : 'משכנתה', fmt(mortgage) + ' ₪'],
-      ['הון עצמי נדרש', fmt(Math.max(pDisplayPrice - mortgage, 0)) + ' ₪'],
-      ['אחוז מימון (LTV)', pLtvPct + '%'],
+      ['שווי דירה', fmt(price) + ' ₪'],
+      [mLabel, fmt(mortgage) + ' ₪'],
+      ['הון עצמי נדרש', fmt(equity) + ' ₪'],
+      ['אחוז מימון (LTV)', ltvTxt + '%'],
       ['תקופה', pTermLabel],
       ['החזר חודשי משוער', rangeTxt(payment)],
-      ['הכנסה פנויה נדרשת', fmt(income) + ' ₪'],
+      ...(pMode === 'income' ? [] : [['הכנסה פנויה נדרשת', fmt(income) + ' ₪']]),
     ],
     warning: warn.textContent,
   };
@@ -1361,7 +1359,8 @@ function setTermScale(btn) {
 
 $('p-main-input').addEventListener('input',()=>{
   const raw=parseV($('p-main-input').value);
-  if(raw>0){ $('p-main-input').value=fmt(raw); const c=P_MODES[pMode]; $('p-main-slider').value=Math.min(Math.max(raw,c.min),c.max); updatePGrad(raw); calcPurchase(); }
+  if(raw>0){ $('p-main-input').value=fmt(raw); const c=P_MODES[pMode]; $('p-main-slider').value=Math.min(Math.max(raw,c.min),c.max); updatePGrad(raw); }
+  calcPurchase();
 });
 $('p-main-input').addEventListener('focus', () => { const el = $('p-main-input'); el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
 $('p-main-input').addEventListener('blur',()=>{
@@ -1394,13 +1393,19 @@ function updateGSliderGrad(val) {
 }
 
 function calcGeneral() {
-  const loan = parseV($('g-main-input').value);
-  if (!loan) return;
+  const entered = parseV($('g-main-input').value);
+  if (!entered) { LAST.general = null; setMsg('g-main-msg', 'הזן סכום כדי לראות את החישוב'); return; }
+  const loan = clamp(entered, 150000, 10000000);
+  setMsg('g-main-msg', entered > 10000000 ? 'הסכום המקסימלי הוא 10,000,000 ₪ — החישוב לפי 10,000,000 ₪'
+                     : entered < 150000 ? 'הסכום המינימלי הוא 150,000 ₪ — החישוב לפי 150,000 ₪' : '');
+  // Term only matters for shpitzer (grace and balloon are shown for 12/24 months)
+  $('g-term-sec').style.display = gTrack === 'shpitzer' ? '' : 'none';
+  $('g-amount-label').textContent = gTrack === 'shpitzer' ? 'שלב 4 — סכום ההלוואה המבוקש' : 'שלב 3 — סכום ההלוואה המבוקש';
   const gv = {};
 
   // Property value (optional) for LTV
   const propEl = $('g-property-input');
-  const propVal = propEl ? parseV(propEl.value) : 0;
+  const propVal = propEl ? Math.min(parseV(propEl.value), 100000000) : 0;
   // Second lien: the existing first mortgage counts toward total financing
   const existing = gRank === 2 ? (parseV($('g-existing-input').value) || 0) : 0;
   const totalDebt = loan + existing;
@@ -1507,7 +1512,7 @@ function calcGeneral() {
   }
   warn.innerHTML = wmsg; warn.style.display = wmsg ? 'block' : 'none';
 
-  const purposeLabel = { general:'כל מטרה', renovation:'שיפוצים', consolidation:'איחוד הלוואות' }[gGPurpose] || 'כל מטרה';
+  const purposeLabel = (gRank === 1 && gLender === 'bank') ? ({ general:'כל מטרה', renovation:'שיפוצים', consolidation:'איחוד הלוואות' }[gGPurpose] || 'כל מטרה') : 'כל מטרה';
   const trackLabel = gTrack === 'shpitzer' ? 'שפיצר' : gTrack === 'grace' ? 'גרייס' : 'בלון מלא';
   const inputs = [
     ['מטרה', purposeLabel],
@@ -1535,6 +1540,7 @@ function setRank(btn) {
   btn.classList.add('active');
   gRank = parseInt(btn.dataset.rank);
   $('g-existing-row').style.display = gRank === 2 ? 'block' : 'none';
+  $('g-prop-hint').textContent = gRank === 2 ? '(נדרש לחישוב המימון הכולל)' : '(לחישוב LTV)';
 
   if (gRank === 2) {
     gLender = 'nonbank';
@@ -1544,6 +1550,8 @@ function setRank(btn) {
     $('g-track-row').style.display = 'none';
     document.querySelectorAll('[data-track]').forEach(b=>b.classList.toggle('active', b.dataset.track==='shpitzer'));
   } else {
+    const activeLender = document.querySelector('[data-lender].active');
+    gLender = activeLender ? activeLender.dataset.lender : 'bank';
     $('g-lender-row').style.display = 'block';
     $('g-purpose-row').style.display = gLender === 'bank' ? 'block' : 'none';
     $('g-track-row').style.display = gLender === 'nonbank' ? 'block' : 'none';
@@ -1603,7 +1611,8 @@ function setGTermScale(btn) {
 
 $('g-main-input').addEventListener('input',()=>{
   const raw=parseV($('g-main-input').value);
-  if(raw>0){ $('g-main-input').value=fmt(raw); $('g-main-slider').value=Math.min(Math.max(raw,150000),10000000); updateGSliderGrad(raw); calcGeneral(); }
+  if(raw>0){ $('g-main-input').value=fmt(raw); $('g-main-slider').value=Math.min(Math.max(raw,150000),10000000); updateGSliderGrad(raw); }
+  calcGeneral();
 });
 $('g-main-input').addEventListener('focus', () => { const el = $('g-main-input'); el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
 $('g-main-input').addEventListener('blur',()=>{
@@ -1700,7 +1709,8 @@ const GOOGLE_REVIEWS = {
     { text: 'ממליצים בחום על צרפתי משכנתאות! קיבלנו ליווי מעולה לאורך כל התהליך.', name: 'תמי מ.' },
   ],
 };
-(function renderReviews() {
+function renderReviews() {
+  document.querySelectorAll('.g-reviews').forEach(el => el.remove());
   if (!GOOGLE_REVIEWS.url) return;
   document.querySelectorAll('.email-capture .lead-title').forEach(title => {
     const box = document.createElement('div');
@@ -1717,7 +1727,20 @@ const GOOGLE_REVIEWS = {
     });
     title.after(box);
   });
-})();
+}
+renderReviews();
+// Live rating and reviews from Google (refreshed daily); keeps the values above if unavailable
+fetch('/.netlify/functions/get-reviews')
+  .then(r => r.ok ? r.json() : null)
+  .then(d => {
+    if (!d || d.source !== 'google' || !d.rating) return;
+    GOOGLE_REVIEWS.rating = String(d.rating).slice(0, 4);
+    GOOGLE_REVIEWS.count = String(d.count || '').slice(0, 6);
+    if (/^https:\/\/(maps\.google\.com|www\.google\.com|maps\.app\.goo\.gl)\//.test(d.url || '')) GOOGLE_REVIEWS.url = d.url;
+    if (Array.isArray(d.quotes) && d.quotes.length >= 2) GOOGLE_REVIEWS.quotes = d.quotes.map(q => ({ text: String(q.text || '').slice(0, 160), name: String(q.name || '').slice(0, 30) }));
+    renderReviews();
+  })
+  .catch(() => {});
 
 // ── Campaign source (UTM / click ids), kept for the visit ──
 (function captureSource() {
@@ -1759,6 +1782,7 @@ function getSourceRows() {
   let t = q.get('track');
   if (!t && q.get('h') === 'consolidation') t = 'consolidation';
   if (!t && q.get('h') === 'refi') t = 'refi';
+  if (!t && q.get('h') === 'purchase') t = 'purchase';
   if (t === 'consolidation') {
     const gb = document.querySelector('[data-purpose="general"]');
     if (gb) { setPurpose._silent = true; setPurpose(gb); setPurpose._silent = false; }
@@ -1842,7 +1866,7 @@ async function sendPdfEmail(world) {
     const first = fullName.split(/\s+/)[0];
     statusEl.className = 'email-status success';
     statusEl.innerHTML = '';
-    statusEl.append(`תודה ${first}! הפרטים התקבלו — אופיר יחזור אליך בהקדם.` + (email && out.clientMail !== false ? ' סיכום החישוב נשלח גם למייל שלך.' : ''));
+    statusEl.append(`תודה ${first}! הפרטים התקבלו — נחזור אליך בהקדם.` + (email && out.clientMail !== false ? ' סיכום החישוב נשלח גם למייל שלך.' : ''));
     statusEl.append(document.createElement('br'));
     const wa = document.createElement('a');
     wa.className = 'wa-after'; wa.target = '_blank'; wa.rel = 'noopener';
@@ -1911,7 +1935,7 @@ async function sendPdfEmail(world) {
   .wa-float { bottom:16px; right:12px; padding:11px 16px 11px 14px; }
   body { padding-bottom:76px; }
   .wa-float-text { font-size:12px; }
-  .wa-float.compact { padding:13px; gap:0; }
+  .wa-float.compact { padding:12px; gap:0; bottom:10px; right:8px; }
   .wa-float.compact .wa-float-text { display:none; }
 }
 </style>

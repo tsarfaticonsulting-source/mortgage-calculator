@@ -135,7 +135,7 @@ exports.handler = async (event) => {
   </div>
   <div style="padding:20px 24px 10px;">
     <p style="margin:0 0 8px;font-size:14px;color:#333;line-height:1.8;">שלום ${esc(firstName)},</p>
-    <p style="margin:0 0 8px;font-size:14px;color:#333;line-height:1.8;">זה סיכום החישוב שביצעת באתר. החישוב מבוסס על הנחות ממוצעות ונותן תמונה ראשונית. אופיר יחזור אליך בהקדם עם בדיקה אישית.</p>
+    <p style="margin:0 0 8px;font-size:14px;color:#333;line-height:1.8;">זה סיכום החישוב שביצעת באתר. החישוב מבוסס על הנחות ממוצעות ונותן תמונה ראשונית. נחזור אליך בהקדם עם בדיקה אישית.</p>
   </div>
   <div style="padding:12px 18px;">
     <table style="width:100%;border-collapse:collapse;border:1px solid #d0e8e4;">
