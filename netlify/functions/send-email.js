@@ -200,7 +200,7 @@ exports.handler = async (event) => {
     console.error('send-email owner:', err.message);
     return json(502, { error: 'send' });
   }
-  if (!email || suspicious) return json(200, { success: true, clientMail: false });
+  if (!email || suspicious || !clientRows.length) return json(200, { success: true, clientMail: false });
   try {
     await sendMail(email, 'סיכום החישוב שלך — צרפתי ייעוץ משכנתאות', clientHtml, OWNER_EMAIL);
   } catch (err) {

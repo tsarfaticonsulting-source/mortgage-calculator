@@ -67,7 +67,7 @@ exports.handler = async () => {
 
     return reply({
       source: 'google',
-      rating: (Math.floor(place.rating * 10) / 10).toFixed(1), // 4.95 -> 4.9, never rounded up
+      rating: (Math.round(place.rating * 10) / 10).toFixed(1), // same rounding Google shows (4.85 -> 4.9)
       count: String(place.userRatingCount || ''),
       url: place.googleMapsUri || '',
       quotes,
