@@ -280,6 +280,7 @@
   .r-card.c5 .r-val { color:#c2410c; }
   .p-hook { margin-top:12px; background:#eef8f6; border:1.5px solid var(--teal); border-radius:12px; padding:12px 16px; font-size:13px; line-height:1.6; color:var(--dark); direction:rtl; }
   .p-hook a { color:var(--teal-dark); font-weight:700; }
+  .pill-btn:focus:not(:focus-visible), .mode-btn:focus:not(:focus-visible), .term-dot:focus:not(:focus-visible) { outline:none; }
   @media(max-width:580px){ #g-shpitzer-ltv-card { grid-column: 1 / -1; } }
   .hero-quick { display:inline-block; position:relative; z-index:1; margin-top:12px; font-size:13px; color:rgba(255,255,255,.85); }
   footer a { display:inline-block; padding:8px 4px; }
@@ -1270,7 +1271,7 @@ function calcPurchase() {
   if (!entered) {
     LAST.purchase = null; setMsg('p-main-msg', 'הזן סכום כדי לראות את החישוב');
     ['p-res-primary','p-res-mortgage','p-res-equity','p-res-payment','p-res-income','p-res-ltv-pct','p-res-tax'].forEach(id => dash($(id)));
-    $('p-res-tax-sub').textContent = '';
+    ['p-res-tax-sub','p-res-ltv-sub','p-res-equity-sub','p-res-ltv-detail','p-res-primary-sub'].forEach(id => { $(id).textContent = ''; });
     $('p-ltv-warn').style.display = 'none'; $('p-obl-hook').style.display = 'none';
     return;
   }
@@ -1298,9 +1299,12 @@ function calcPurchase() {
       if (raw >= price) wmsg = '<strong>שים לב:</strong> ההון העצמי שהזנת מכסה את כל שווי הדירה — אין צורך במשכנתה.';
       else if (mortgage > price * pLtv + 1) wmsg = capWarn(price);
     } else {
-      price = raw / (1 - pLtv); mortgage = price * pLtv;
+      // Highest price where equity covers both the down payment and the purchase tax
+      let lo = 0, hi = raw / (1 - pLtv);
+      for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (mid * (1 - pLtv) + purchaseTax(mid, pLtv === 0.5) <= raw) lo = mid; else hi = mid; }
+      price = Math.floor(lo / 1000) * 1000; mortgage = price * pLtv;
     }
-    primarySub = 'שווי דירה: ' + fmt(price) + ' ₪';
+    primarySub = 'שווי דירה: ' + fmt(price) + ' ₪' + (prop > 0 ? '' : ' (אחרי מס רכישה)');
   } else if (pMode === 'income' || pMode === 'payment') {
     // Existing loan payments come out of the same 40% the bank allows
     const maxPay = pMode === 'income' ? Math.max(raw * 0.4 - obl, 0) : raw;
@@ -1315,6 +1319,18 @@ function calcPurchase() {
       primarySub = pMode === 'income' ? 'החזר מקסימלי למשכנתה: ' + fmt(maxPay) + ' ₪' : 'שווי דירה: ' + fmt(price) + ' ₪';
     }
     if (obl > 0) oblGain = Math.min(raw * 0.4 / perHK, cap) - mortgage;
+    if (pMode === 'income' && maxPay <= 0) {
+      LAST.purchase = null;
+      $('p-res-primary-label').textContent = 'הכנסה פנויה נטו'; anim($('p-res-primary'), fmt(raw) + ' ₪');
+      $('p-res-primary-sub').textContent = 'אין מקום להחזר משכנתה';
+      ['p-res-mortgage','p-res-equity','p-res-payment','p-res-ltv-pct','p-res-tax'].forEach(id => dash($(id)));
+      ['p-res-ltv-sub','p-res-equity-sub','p-res-ltv-detail','p-res-tax-sub'].forEach(id => { $(id).textContent = ''; });
+      const w = $('p-ltv-warn');
+      w.innerHTML = '<strong>ההלוואות הקיימות תופסות את כל ההחזר שהבנק מאפשר:</strong> החזר של ' + fmt(obl) + ' ₪ בחודש מתוך תקרה של כ-' + fmt(raw * 0.4) + ' ₪ (40% מההכנסה). איחוד או סגירה של הלוואות יכולים לפנות מקום למשכנתה. <a href="?track=consolidation">בדוק איחוד הלוואות ←</a>';
+      w.style.display = 'block'; $('p-obl-hook').style.display = 'none';
+      LAST.purchase = { inputs: [['סוג רכישה', typeLabel], ['נקודת התחלה', 'הכנסה פנויה: ' + fmt(raw) + ' ₪'], ['החזרי הלוואות קיימות', fmt(obl) + ' ₪'], ['תקופה', pTermLabel]], results: [], warning: w.textContent };
+      return;
+    }
   } else {
     mortgage = raw; mLabel = 'משכנתה מבוקשת';
     if (prop > mortgage) {
@@ -1358,8 +1374,13 @@ function calcPurchase() {
   // Purchase tax and the cash really needed
   const investment = pLtv === 0.5;
   const tax = price > 0 ? purchaseTax(price, investment) : 0;
+  const exemptNote = !investment && price > 0 && tax === 0 ? 'פטור ממס רכישה בדירה יחידה עד 1,978,745 ₪ · ' : '';
+  if (pMode === 'equity' && prop > 0 && tax > 0 && !wmsg && mortgage > 0) {
+    warn.innerHTML = '<strong>שים לב למס הרכישה:</strong> ההון העצמי שהזנת הולך כולו למימון הדירה, ובנוסף יידרשו כ-' + fmt(tax) + ' ₪ למס רכישה. כדאי לקחת את זה בחשבון בתכנון.';
+    warn.style.display = 'block';
+  }
   anim($('p-res-tax'), fmt(tax) + ' ₪');
-  $('p-res-tax-sub').textContent = (tax > 0 ? 'סה״כ הון נדרש כולל מס: ' + fmt(equity + tax) + ' ₪ · ' : 'פטור ממס רכישה בדירה יחידה עד 1,978,745 ₪ · ')
+  $('p-res-tax-sub').textContent = (tax > 0 ? 'סה״כ הון נדרש כולל מס: ' + fmt(equity + tax) + ' ₪ · ' : exemptNote)
     + (pLtv === 0.7 ? 'בדירה חליפית: בתנאי שהדירה הקודמת תימכר תוך 18 חודשים · ' : '')
     + 'לפי מדרגות 2026, לא כולל עו״ד, תיווך ושמאי';
 
@@ -1404,6 +1425,7 @@ function setModeP(btn) {
   const s=$('p-main-slider'); s.min=c.min; s.max=c.max; s.step=c.step; s.value=c.def;
   $('p-main-input').value=fmt(c.def);
   if ($('p-property-input')) $('p-property-input').value = '';
+  $('p-obl-input').value = '';
   // Show property field only when mode != price (main input already IS the price)
   $('p-property-row').style.display = (pMode === 'price') ? 'none' : 'block';
   $('p-obl-row').style.display = (pMode === 'income') ? 'block' : 'none';
@@ -1800,7 +1822,7 @@ const GOOGLE_REVIEWS = {
 };
 function renderReviews() {
   document.querySelectorAll('.g-reviews').forEach(el => el.remove());
-  if (!GOOGLE_REVIEWS.url) return;
+  if (!GOOGLE_REVIEWS.url || !(parseFloat(GOOGLE_REVIEWS.rating) >= 4)) return;
   document.querySelectorAll('.email-capture .lead-title').forEach(title => {
     const box = document.createElement('div');
     box.className = 'g-reviews';
@@ -1831,7 +1853,7 @@ fetch('/.netlify/functions/get-reviews')
     GOOGLE_REVIEWS.rating = parseFloat(d.rating).toFixed(1);
     GOOGLE_REVIEWS.count = /^\d{1,5}$/.test(String(d.count)) ? String(d.count) : '';
     if (/^https:\/\/(maps\.google\.com|www\.google\.com|maps\.app\.goo\.gl)\//.test(d.url || '')) GOOGLE_REVIEWS.url = d.url;
-    if (Array.isArray(d.quotes) && d.quotes.length >= 2) GOOGLE_REVIEWS.quotes = d.quotes.map(q => ({ text: String(q.text || '').slice(0, 160), name: String(q.name || '').slice(0, 30) }));
+    if (Array.isArray(d.quotes) && d.quotes.length >= 2) GOOGLE_REVIEWS.quotes = d.quotes.filter(q => q && q.name).map(q => ({ text: String(q.text || '').slice(0, 160), name: String(q.name || '').slice(0, 30) }));
     renderReviews();
   })
   .catch(() => {});

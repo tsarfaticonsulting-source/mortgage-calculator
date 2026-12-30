@@ -61,7 +61,7 @@ exports.handler = async () => {
 
     // Google's own order ("most relevant"), rating 4+, full text only
     const quotes = (place.reviews || [])
-      .filter(r => r.rating >= 4 && reviewText(r) && reviewText(r).length <= MAX_LEN)
+      .filter(r => r.rating >= 4 && reviewText(r) && reviewText(r).length <= MAX_LEN && shortName(r.authorAttribution?.displayName))
       .slice(0, 3)
       .map(r => ({ text: reviewText(r), name: shortName(r.authorAttribution?.displayName) }));
 
