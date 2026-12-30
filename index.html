@@ -42,7 +42,7 @@
 
   /* HEADER */
   header { background:white; padding:12px 40px; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 16px rgba(0,67,63,0.10); min-height:180px; border-bottom:3px solid #00433f; }
-  .logo-img { height:180px; width:auto; display:block; }
+  .logo-img { height:180px; width:auto; max-width:100%; object-fit:contain; display:block; }
 
   /* HERO */
   .hero { background:linear-gradient(135deg,var(--teal-dark) 0%,var(--teal) 55%,var(--teal-light) 100%); padding:48px 24px 80px; text-align:center; position:relative; overflow:hidden; }
@@ -316,7 +316,7 @@
   }
   .banner-section a { display:block; }
   .banner-section img {
-    width:100%; display:block;
+    width:100%; height:auto; display:block;
     transition:transform .3s ease;
   }
   .banner-section:hover img { transform:scale(1.02); }
