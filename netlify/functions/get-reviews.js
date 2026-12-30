@@ -25,15 +25,8 @@ function shortName(full) {
   return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
 }
 
-// Keep whole sentences up to ~140 characters
-function shortText(t) {
-  const text = String(t || '').replace(/\s+/g, ' ').trim();
-  if (text.length <= 140) return text;
-  const sentences = text.match(/[^.!?]+[.!?]+/g) || [];
-  let out = '';
-  for (const s of sentences) { if ((out + s).length > 140) break; out += s; }
-  return (out || text.slice(0, 137) + '…').trim();
-}
+const MAX_LEN = 180; // reviews are shown in full, never cut; longer ones are skipped
+const reviewText = r => String(r.originalText?.text || r.text?.text || '').replace(/\s+/g, ' ').trim();
 
 async function google(url, init, key) {
   const ctrl = new AbortController();
@@ -66,14 +59,15 @@ exports.handler = async () => {
     }
     if (!place || typeof place.rating !== 'number') throw new Error('place not found');
 
+    // Google's own order ("most relevant"), rating 4+, full text only
     const quotes = (place.reviews || [])
-      .filter(r => r.rating === 5 && (r.originalText?.text || r.text?.text))
+      .filter(r => r.rating >= 4 && reviewText(r) && reviewText(r).length <= MAX_LEN)
       .slice(0, 3)
-      .map(r => ({ text: shortText(r.originalText?.text || r.text?.text), name: shortName(r.authorAttribution?.displayName) }));
+      .map(r => ({ text: reviewText(r), name: shortName(r.authorAttribution?.displayName) }));
 
     return reply({
       source: 'google',
-      rating: place.rating.toFixed(1),
+      rating: (Math.floor(place.rating * 10) / 10).toFixed(1), // 4.95 -> 4.9, never rounded up
       count: String(place.userRatingCount || ''),
       url: place.googleMapsUri || '',
       quotes,

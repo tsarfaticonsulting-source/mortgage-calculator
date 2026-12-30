@@ -269,6 +269,7 @@
   .g-reviews { background:#f8fbfa; border:1.5px solid rgba(26,92,82,.14); border-radius:12px; padding:10px 14px; display:flex; flex-direction:column; gap:6px; direction:rtl; }
   .g-reviews-head { font-size:13.5px; font-weight:700; color:var(--teal-dark); text-decoration:none; text-align:center; padding:4px 0; }
   .g-reviews-head:hover { text-decoration:underline; }
+  .g-src { font-size:11px; color:var(--light); text-align:left; }
   .g-quote { font-size:13px; color:var(--mid); line-height:1.6; text-align:right; }
   .trust-line { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--teal-dark); font-weight: 500; direction: rtl; margin: -2px 0 2px; }
   .email-capture.done > :not(.email-status) { display: none !important; }
@@ -1025,11 +1026,24 @@ function anim(el, txt) {
   el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
 }
 
+// Clicking into an amount field selects its value, so typing replaces it.
+// (Selecting on focus alone is undone by the mouse/touch release that follows.)
+document.addEventListener('focusin', e => {
+  const el = e.target;
+  if (el.matches && el.matches('.main-input, .refi-input')) { el._selectOnUp = true; setTimeout(() => el.select(), 0); }
+});
+document.addEventListener('mouseup', e => {
+  const el = e.target;
+  if (el && el._selectOnUp) { e.preventDefault(); el.select(); el._selectOnUp = false; }
+});
+document.addEventListener('keydown', e => { if (e.target) e.target._selectOnUp = false; }, true);
+
 // Last calculation per track — used for the lead email (never read back from hidden DOM)
 const LAST = { purchase: null, general: null, refi: null };
 const LTV_LABELS = { '0.75': 'דירה ראשונה', '0.7': 'דירה חליפית', '0.5': 'דירה להשקעה' };
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 const rangeTxt = v => fmt(Math.round(v * 0.97 / 10) * 10) + '–' + fmt(Math.round(v * 1.03 / 10) * 10) + ' ₪';
+function dash(el) { if (!el) return; clearInterval(el._countInterval); el.textContent = '—'; }
 function setMsg(id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt || ''; }
 function track(name, params) { try { if (window.gtag) gtag('event', name, params || {}); } catch (e) {} }
 
@@ -1142,12 +1156,12 @@ function calcRefi() {
 
   document.getElementById('refi-r-current').textContent = fmt(currentPayment) + ' ₪';
   setRange(document.getElementById('refi-r-new'), newPayment);
-  document.getElementById('refi-r-monthly-save').textContent = sign(monthlySave) + fmt(monthlySave) + ' ₪';
-  document.getElementById('refi-r-annual-save').textContent = sign(annualSave) + fmt(annualSave) + ' ₪';
+  document.getElementById('refi-r-monthly-save').textContent = '+' + fmt(Math.abs(monthlySave)) + ' ₪';
+  document.getElementById('refi-r-annual-save').textContent = '+' + fmt(Math.abs(annualSave)) + ' ₪';
   // A negative "saving" is really a higher payment: say so, in a neutral card
   const up = monthlySave < 0;
-  document.getElementById('refi-monthly-label').textContent = up ? 'שינוי בהחזר החודשי' : 'חיסכון חודשי';
-  document.getElementById('refi-annual-label').textContent = up ? 'שינוי בהחזר השנתי' : 'חיסכון שנתי';
+  document.getElementById('refi-monthly-label').textContent = up ? 'תוספת להחזר החודשי' : 'חיסכון חודשי';
+  document.getElementById('refi-annual-label').textContent = up ? 'תוספת להחזר השנתי' : 'חיסכון שנתי';
   ['refi-monthly-card', 'refi-annual-card'].forEach(id => { const c = document.getElementById(id); c.classList.toggle('saving', !up); c.classList.toggle('neutral', up); });
   const totalCard = document.getElementById('refi-total-card');
   if (totalSave < 0) {
@@ -1197,7 +1211,7 @@ function calcRefi() {
       ['החזר חודשי נוכחי', fmt(currentPayment) + ' ₪'],
       ['החזר חדש משוער', range(newPayment)],
       ['פריסה חדשה', refiNewTerm + ' שנה'],
-      ['שינוי בהחזר החודשי', sign(monthlySave) + fmt(monthlySave) + ' ₪'],
+      monthlySave < 0 ? ['תוספת להחזר החודשי', fmt(-monthlySave) + ' ₪'] : ['חיסכון חודשי משוער', fmt(monthlySave) + ' ₪'],
       totalSave < 0
         ? [refiNewTerm > termYears ? 'עלות הארכת התקופה' : 'עלות נוספת משוערת', fmt(-totalSave) + ' ₪']
         : ['חיסכון כולל משוער', fmt(Math.round(totalSave / 1000) * 1000) + ' ₪'],
@@ -1218,11 +1232,16 @@ function updatePGrad(val) {
 function calcPurchase() {
   const c = P_MODES[pMode];
   const entered = parseV($('p-main-input').value);
-  if (!entered) { LAST.purchase = null; setMsg('p-main-msg', 'הזן סכום כדי לראות את החישוב'); return; }
+  if (!entered) {
+    LAST.purchase = null; setMsg('p-main-msg', 'הזן סכום כדי לראות את החישוב');
+    ['p-res-primary','p-res-mortgage','p-res-equity','p-res-payment','p-res-income','p-res-ltv-pct'].forEach(id => dash($(id)));
+    $('p-ltv-warn').style.display = 'none';
+    return;
+  }
   // Keep the value inside the calculator's range, and say so
   const raw = clamp(entered, c.min, c.max);
   setMsg('p-main-msg', entered > c.max ? 'הערך המקסימלי הוא ' + fmt(c.max) + ' ₪ — החישוב לפי ' + fmt(c.max) + ' ₪'
-                     : entered < c.min ? 'הערך המינימלי הוא ' + fmt(c.min) + ' ₪ — החישוב לפי ' + fmt(c.min) + ' ₪' : '');
+                     : entered < c.min && !calcPurchase.typing ? 'הערך המינימלי הוא ' + fmt(c.min) + ' ₪ — החישוב לפי ' + fmt(c.min) + ' ₪' : '');
   const ltvPct = Math.round(pLtv*100);
   const typeLabel = LTV_LABELS[String(pLtv)] || 'הדירה';
   const perHK = pRatePerHK / 100000;
@@ -1282,8 +1301,8 @@ function calcPurchase() {
   if (mortgageLbl) mortgageLbl.textContent = mLabel;
   anim($('p-res-mortgage'), fmt(mortgage)+' ₪');
   anim($('p-res-equity'),   fmt(equity)+' ₪');
-  setRange($('p-res-payment'), payment);
-  anim($('p-res-income'),   fmt(income)+' ₪');
+  if (mortgage > 0) { setRange($('p-res-payment'), payment); anim($('p-res-income'), fmt(income)+' ₪'); }
+  else { dash($('p-res-payment')); dash($('p-res-income')); }
   // In income mode the income card would only repeat what was entered
   $('p-res-income').closest('.r-card').style.display = pMode === 'income' ? 'none' : '';
   $('p-res-payment').closest('.r-card').style.gridColumn = pMode === 'income' ? 'span 2' : '';
@@ -1310,8 +1329,8 @@ function calcPurchase() {
       ['הון עצמי נדרש', fmt(equity) + ' ₪'],
       ['אחוז מימון (LTV)', ltvTxt + '%'],
       ['תקופה', pTermLabel],
-      ['החזר חודשי משוער', rangeTxt(payment)],
-      ...(pMode === 'income' ? [] : [['הכנסה פנויה נדרשת', fmt(income) + ' ₪']]),
+      ...(mortgage > 0 ? [['החזר חודשי משוער', rangeTxt(payment)]] : []),
+      ...(pMode === 'income' || mortgage <= 0 ? [] : [['הכנסה פנויה נדרשת', fmt(income) + ' ₪']]),
     ],
     warning: warn.textContent,
   };
@@ -1360,7 +1379,7 @@ function setTermScale(btn) {
 $('p-main-input').addEventListener('input',()=>{
   const raw=parseV($('p-main-input').value);
   if(raw>0){ $('p-main-input').value=fmt(raw); const c=P_MODES[pMode]; $('p-main-slider').value=Math.min(Math.max(raw,c.min),c.max); updatePGrad(raw); }
-  calcPurchase();
+  calcPurchase.typing = true; calcPurchase(); calcPurchase.typing = false;
 });
 $('p-main-input').addEventListener('focus', () => { const el = $('p-main-input'); el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
 $('p-main-input').addEventListener('blur',()=>{
@@ -1394,10 +1413,15 @@ function updateGSliderGrad(val) {
 
 function calcGeneral() {
   const entered = parseV($('g-main-input').value);
-  if (!entered) { LAST.general = null; setMsg('g-main-msg', 'הזן סכום כדי לראות את החישוב'); return; }
+  if (!entered) {
+    LAST.general = null; setMsg('g-main-msg', 'הזן סכום כדי לראות את החישוב');
+    document.querySelectorAll('#world-general .r-val').forEach(dash);
+    $('g-ltv-warn').style.display = 'none';
+    return;
+  }
   const loan = clamp(entered, 150000, 10000000);
   setMsg('g-main-msg', entered > 10000000 ? 'הסכום המקסימלי הוא 10,000,000 ₪ — החישוב לפי 10,000,000 ₪'
-                     : entered < 150000 ? 'הסכום המינימלי הוא 150,000 ₪ — החישוב לפי 150,000 ₪' : '');
+                     : entered < 150000 && !calcGeneral.typing ? 'הסכום המינימלי הוא 150,000 ₪ — החישוב לפי 150,000 ₪' : '');
   // Term only matters for shpitzer (grace and balloon are shown for 12/24 months)
   $('g-term-sec').style.display = gTrack === 'shpitzer' ? '' : 'none';
   $('g-amount-label').textContent = gTrack === 'shpitzer' ? 'שלב 4 — סכום ההלוואה המבוקש' : 'שלב 3 — סכום ההלוואה המבוקש';
@@ -1612,7 +1636,7 @@ function setGTermScale(btn) {
 $('g-main-input').addEventListener('input',()=>{
   const raw=parseV($('g-main-input').value);
   if(raw>0){ $('g-main-input').value=fmt(raw); $('g-main-slider').value=Math.min(Math.max(raw,150000),10000000); updateGSliderGrad(raw); }
-  calcGeneral();
+  calcGeneral.typing = true; calcGeneral(); calcGeneral.typing = false;
 });
 $('g-main-input').addEventListener('focus', () => { const el = $('g-main-input'); el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
 $('g-main-input').addEventListener('blur',()=>{
@@ -1717,14 +1741,19 @@ function renderReviews() {
     box.className = 'g-reviews';
     const head = document.createElement('a');
     head.className = 'g-reviews-head'; head.href = GOOGLE_REVIEWS.url; head.target = '_blank'; head.rel = 'noopener';
-    head.textContent = '⭐⭐⭐⭐⭐ ' + (GOOGLE_REVIEWS.rating ? GOOGLE_REVIEWS.rating + ' ' : '') + 'בגוגל' + (GOOGLE_REVIEWS.count ? ' · ' + GOOGLE_REVIEWS.count + ' ביקורות' : '') + ' — לקריאת הביקורות ←';
+    const r = parseFloat(GOOGLE_REVIEWS.rating);
+    const stars = r >= 1 && r <= 5 ? '⭐'.repeat(Math.round(r)) + ' ' + r.toFixed(1) + ' ' : '';
+    const n = parseInt(GOOGLE_REVIEWS.count, 10);
+    head.textContent = stars + 'בגוגל' + (n > 0 && n < 100000 ? ' · ' + n + ' ביקורות' : '') + ' — לקריאת הביקורות ←';
     head.addEventListener('click', () => track('reviews_click', {}));
     box.append(head);
+    const src = document.createElement('div'); src.className = 'g-src'; src.textContent = 'ביקורות מ-Google';
     GOOGLE_REVIEWS.quotes.slice(0, 3).forEach(q => {
       const qe = document.createElement('div'); qe.className = 'g-quote';
       qe.textContent = '“' + q.text + '”' + (q.name ? ' — ' + q.name : '');
       box.append(qe);
     });
+    if (GOOGLE_REVIEWS.quotes.length) box.append(src);
     title.after(box);
   });
 }
@@ -1733,9 +1762,9 @@ renderReviews();
 fetch('/.netlify/functions/get-reviews')
   .then(r => r.ok ? r.json() : null)
   .then(d => {
-    if (!d || d.source !== 'google' || !d.rating) return;
-    GOOGLE_REVIEWS.rating = String(d.rating).slice(0, 4);
-    GOOGLE_REVIEWS.count = String(d.count || '').slice(0, 6);
+    if (!d || d.source !== 'google' || !(parseFloat(d.rating) >= 1 && parseFloat(d.rating) <= 5)) return;
+    GOOGLE_REVIEWS.rating = parseFloat(d.rating).toFixed(1);
+    GOOGLE_REVIEWS.count = /^\d{1,5}$/.test(String(d.count)) ? String(d.count) : '';
     if (/^https:\/\/(maps\.google\.com|www\.google\.com|maps\.app\.goo\.gl)\//.test(d.url || '')) GOOGLE_REVIEWS.url = d.url;
     if (Array.isArray(d.quotes) && d.quotes.length >= 2) GOOGLE_REVIEWS.quotes = d.quotes.map(q => ({ text: String(q.text || '').slice(0, 160), name: String(q.name || '').slice(0, 30) }));
     renderReviews();
