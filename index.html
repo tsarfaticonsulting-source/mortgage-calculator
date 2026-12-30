@@ -269,6 +269,9 @@
   .trust-line { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--teal-dark); font-weight: 500; direction: rtl; margin: -2px 0 2px; }
   .email-capture.done > :not(.email-status) { display: none !important; }
   .email-capture.done .email-status { font-size: 15px; padding: 8px 0; }
+  #world-purchase .r-card.c4 { grid-column: span 2; }
+  .hero-quick { display:inline-block; position:relative; z-index:1; margin-top:12px; font-size:13px; color:rgba(255,255,255,.85); }
+  footer a { display:inline-block; padding:8px 4px; }
   .refi-card.neutral { background: var(--cream); border-color: var(--border); }
   .refi-card.neutral .rc-val { color: var(--teal-dark); }
   @media(max-width:580px){ #g-ltv-warn { margin-left: 16px; margin-right: 16px; } }
@@ -354,6 +357,7 @@
   <div class="hero-tag">✦ מחשבון חכם ✦</div>
   <h1>חשב את <span>המשכנתה שלך</span><br>מכל נקודת התחלה</h1>
   <p>בחר מה ידוע לך — השאר יחושב אוטומטית</p>
+  <span class="hero-quick">⏱ תוך 30 שניות — בלי הרשמה</span>
 </div>
 
 <div class="main-card">
@@ -874,10 +878,6 @@
 
     </div><!-- /refi-results -->
 
-    <div class="calc-disclaimer">
-      החישוב מבוסס על הנחות ממוצעות. ישנם גורמים נוספים שיכולים לשנות את ההחזר החודשי שלך — שלח לי את הפרטים ואבדוק יחד איתך.
-    </div>
-
     <!-- Email capture — always visible -->
     <div class="email-capture" data-world="refi">
         <div class="lead-title">רוצה בדיקת כדאיות מחזור ללא עלות? אופיר יחזור אליך</div>
@@ -1109,7 +1109,7 @@ function calcRefi() {
   document.getElementById('refi-r-annual-save').textContent = sign(annualSave) + fmt(annualSave) + ' ₪';
   const totalCard = document.getElementById('refi-total-card');
   if (totalSave < 0) {
-    document.getElementById('refi-r-total-label').textContent = 'עלות הארכת התקופה';
+    document.getElementById('refi-r-total-label').textContent = refiNewTerm > termYears ? 'עלות הארכת התקופה' : 'עלות נוספת משוערת';
     document.getElementById('refi-r-total-save').textContent = fmt(-totalSave) + ' ₪';
     totalCard.classList.remove('saving'); totalCard.classList.add('neutral');
   } else {
@@ -1130,7 +1130,7 @@ function calcRefi() {
   } else if (totalSave > 0) {
     msg = 'יש פוטנציאל חיסכון. הסכום המדויק תלוי בתמהיל ובריביות שלך — שלח לי את הפרטים ואחזור אליך עם בדיקה מסודרת.';
   }
-  note.textContent = msg;
+  note.textContent = msg + ' החישוב מבוסס על הנחות ממוצעות.';
   note.style.display = msg ? 'block' : 'none';
 
   const range = v => fmt(Math.round(v * 0.97 / 10) * 10) + '–' + fmt(Math.round(v * 1.03 / 10) * 10) + ' ₪';
@@ -1146,7 +1146,7 @@ function calcRefi() {
       ['החזר חדש משוער', range(newPayment)],
       ['פריסה חדשה', refiNewTerm + ' שנה'],
       ['שינוי בהחזר החודשי', sign(monthlySave) + fmt(monthlySave) + ' ₪'],
-      [totalSave < 0 ? 'עלות הארכת התקופה' : 'חיסכון כולל משוער', fmt(Math.abs(totalSave)) + ' ₪'],
+      [totalSave < 0 ? (refiNewTerm > termYears ? 'עלות הארכת התקופה' : 'עלות נוספת משוערת') : 'חיסכון כולל משוער', fmt(Math.abs(totalSave)) + ' ₪'],
     ],
   };
 

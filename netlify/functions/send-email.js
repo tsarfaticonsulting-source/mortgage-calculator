@@ -17,7 +17,7 @@ const CLIENT_LABELS = new Set([
   'שווי דירה', 'משכנתה מקסימלית', 'משכנתה מבוקשת', 'הון עצמי נדרש', 'אחוז מימון (LTV)', 'תקופה',
   'החזר חודשי משוער', 'הכנסה פנויה נדרשת', 'סכום הלוואה', 'מסלול', 'תשלום חודשי משוער',
   'סך ריבית ל-12 חודשים', 'סך ריבית ל-24 חודשים', 'לפירעון אחרי 12 חודשים', 'לפירעון אחרי 24 חודשים',
-  'החזר חודשי נוכחי', 'החזר חדש משוער', 'פריסה חדשה', 'שינוי בהחזר החודשי', 'עלות הארכת התקופה', 'חיסכון כולל משוער',
+  'החזר חודשי נוכחי', 'החזר חדש משוער', 'פריסה חדשה', 'שינוי בהחזר החודשי', 'עלות הארכת התקופה', 'עלות נוספת משוערת', 'חיסכון כולל משוער',
 ]);
 const CLIENT_TEXT_VALUES = new Set(['גרייס — ריבית בלבד', 'בלון מלא — הכל בסוף התקופה']);
 const NUMERIC_VALUE = /^[+\-]?[\d,.]+(\s*[–-]\s*[\d,.]+)?\s*(₪|%|שנה)?$/;
@@ -33,7 +33,10 @@ const esc = v => String(v ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, max);
+
+// Names keep letters, spaces, apostrophes and hyphens only (no dots, digits or links)
+const cleanName = v => clean(v, 60).replace(/[^\p{L}\s'\-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 
 function normalizePhone(raw) {
   let d = String(raw ?? '').replace(/[^\d+]/g, '');
@@ -69,7 +72,7 @@ function rateLimited(ip) {
 
 const tableHtml = rows => rows.map(([k, v], i) => {
   const bg = i % 2 === 0 ? '#f0f7f6' : '#ffffff';
-  const val = /^[+\-\d]/.test(v) ? `<span dir="ltr">${esc(v)}</span>` : esc(v);
+  const val = `<span dir="auto">${esc(v)}</span>`;
   return `<tr style="background:${bg};"><td style="padding:11px 16px;font-size:14px;color:#444;border-bottom:1px solid #e0eeec;">${esc(k)}</td><td style="padding:11px 16px;font-size:14px;font-weight:700;color:#1a5c52;text-align:left;border-bottom:1px solid #e0eeec;">${val}</td></tr>`;
 }).join('');
 
@@ -96,15 +99,15 @@ exports.handler = async (event) => {
   // Such leads still reach the owner (flagged), but get no email of their own.
   const suspicious = !!p.website || typeof p.elapsedMs !== 'number' || p.elapsedMs < MIN_FILL_MS;
 
-  const fullName = clean(p.fullName, 40);
+  const rawName = clean(p.fullName, 60);
+  const fullName = cleanName(rawName) || 'פונה מהמחשבון';
   const phone = normalizePhone(p.phone);
   const email = clean(p.email, 120).toLowerCase();
   const emailOk = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email);
   const world = WORLD_LABELS[p.world] ? p.world : null;
   const consent = p.consent === true;
 
-  const nameOk = /^[\p{L}\s'".\-]{2,40}$/u.test(fullName);
-  if (!nameOk || !phone || (email && !emailOk) || !world || !consent) {
+  if (rawName.length < 2 || !phone || (email && !emailOk) || !world || !consent) {
     return json(400, { error: 'invalid' });
   }
 
