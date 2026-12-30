@@ -275,6 +275,11 @@
   .email-capture.done > :not(.email-status) { display: none !important; }
   .email-capture.done .email-status { font-size: 15px; padding: 8px 0; }
   #world-purchase .r-card.c4 { grid-column: span 2; }
+  .r-card.c5 { grid-column: 1 / -1; border-top:3px solid #c2410c; }
+  @media(max-width:580px){ #world-purchase .r-card.c3 { grid-column: auto !important; } }
+  .r-card.c5 .r-val { color:#c2410c; }
+  .p-hook { margin-top:12px; background:#eef8f6; border:1.5px solid var(--teal); border-radius:12px; padding:12px 16px; font-size:13px; line-height:1.6; color:var(--dark); direction:rtl; }
+  .p-hook a { color:var(--teal-dark); font-weight:700; }
   @media(max-width:580px){ #g-shpitzer-ltv-card { grid-column: 1 / -1; } }
   .hero-quick { display:inline-block; position:relative; z-index:1; margin-top:12px; font-size:13px; color:rgba(255,255,255,.85); }
   footer a { display:inline-block; padding:8px 4px; }
@@ -481,6 +486,15 @@
           <input style="padding:13px 14px 13px 46px; font-size:20px;" class="main-input" type="text" id="p-property-input" placeholder="הזן שווי דירה" inputmode="numeric" />
         </div>
       </div>
+      <div id="p-obl-row" style="margin-top:18px; display:none;">
+        <div class="input-top" style="margin-bottom:8px;">
+          <span class="input-title" style="font-size:13px;">החזרי הלוואות קיימות בחודש <span style="font-size:11px;font-weight:400;color:var(--light);">(לא חובה — רכב, אשראי, הלוואות)</span></span>
+        </div>
+        <div class="input-wrap">
+          <span class="i-symbol" style="font-size:16px;">₪</span>
+          <input style="padding:13px 14px 13px 46px; font-size:20px;" class="main-input" type="text" id="p-obl-input" placeholder="0" inputmode="numeric" />
+        </div>
+      </div>
     </div>
 
     <div class="results-sec">
@@ -526,8 +540,15 @@
           <div class="r-val" id="p-res-income">17,888 ₪</div>
           <div class="r-sub">לפי החזר של עד 40% מההכנסה</div>
         </div>
+        <div class="r-card c5">
+          <span class="r-icon">🧾</span>
+          <div class="r-label">מס רכישה משוער</div>
+          <div class="r-val" id="p-res-tax">0 ₪</div>
+          <div class="r-sub" id="p-res-tax-sub"></div>
+        </div>
       </div>
       <div class="ltv-warn" id="p-ltv-warn" style="display:none;"></div>
+      <div class="p-hook" id="p-obl-hook" style="display:none;"></div>
     </div>
 
 
@@ -1000,6 +1021,7 @@ const parseV = s => parseInt(String(s).replace(/[^0-9]/g,'')) || 0;
 
 function anim(el, txt) {
   if (!el) return;
+  clearInterval(el._countInterval);
   // Extract numeric value for counting animation
   const newNum = parseInt(txt.replace(/[^0-9]/g, ''));
   const oldNum = parseInt(el.textContent.replace(/[^0-9]/g, ''));
@@ -1229,13 +1251,27 @@ function updatePGrad(val) {
   $('p-main-slider').style.setProperty('--sv', ((val-c.min)/(c.max-c.min)*100)+'%');
 }
 
+// Purchase tax, 2026 brackets (frozen until 2028). Replacement home is taxed as a single
+// home, provided the previous one is sold within 18 months.
+const TAX_SINGLE = [[1978745, 0], [2347040, 0.035], [6055070, 0.05], [20183565, 0.08], [Infinity, 0.10]];
+const TAX_INVEST = [[6055070, 0.08], [Infinity, 0.10]];
+function purchaseTax(price, investment) {
+  let tax = 0, low = 0;
+  for (const [top, rate] of (investment ? TAX_INVEST : TAX_SINGLE)) {
+    if (price <= low) break;
+    tax += (Math.min(price, top) - low) * rate; low = top;
+  }
+  return Math.round(tax);
+}
+
 function calcPurchase() {
   const c = P_MODES[pMode];
   const entered = parseV($('p-main-input').value);
   if (!entered) {
     LAST.purchase = null; setMsg('p-main-msg', 'הזן סכום כדי לראות את החישוב');
-    ['p-res-primary','p-res-mortgage','p-res-equity','p-res-payment','p-res-income','p-res-ltv-pct'].forEach(id => dash($(id)));
-    $('p-ltv-warn').style.display = 'none';
+    ['p-res-primary','p-res-mortgage','p-res-equity','p-res-payment','p-res-income','p-res-ltv-pct','p-res-tax'].forEach(id => dash($(id)));
+    $('p-res-tax-sub').textContent = '';
+    $('p-ltv-warn').style.display = 'none'; $('p-obl-hook').style.display = 'none';
     return;
   }
   // Keep the value inside the calculator's range, and say so
@@ -1247,7 +1283,8 @@ function calcPurchase() {
   const perHK = pRatePerHK / 100000;
   const pPropEl = $('p-property-input');
   const prop = (pMode !== 'price' && pPropEl) ? Math.min(parseV(pPropEl.value), 100000000) : 0;
-  let price, mortgage, payment, mLabel = 'משכנתה מקסימלית', primarySub = '', wmsg = '';
+  const obl = pMode === 'income' ? Math.min(parseV($('p-obl-input').value), raw) : 0;
+  let price, mortgage, payment, mLabel = 'משכנתה מקסימלית', primarySub = '', wmsg = '', oblGain = 0;
   const capWarn = (pr) => '<strong>מעל תקרת המימון:</strong> ב' + typeLabel + ' בנק ישראל מאפשר מימון של עד ' + ltvPct + '% משווי הנכס. על שווי של ' + fmt(pr) + ' ₪ המשכנתה המקסימלית היא כ-' + fmt(pr * pLtv) + ' ₪, ויידרש הון עצמי של כ-' + fmt(pr * (1 - pLtv)) + ' ₪. אופיר יבדוק איתך איך לסגור את הפער.';
 
   if (pMode === 'price') {
@@ -1265,16 +1302,19 @@ function calcPurchase() {
     }
     primarySub = 'שווי דירה: ' + fmt(price) + ' ₪';
   } else if (pMode === 'income' || pMode === 'payment') {
-    const maxPay = pMode === 'income' ? raw * 0.4 : raw;
+    // Existing loan payments come out of the same 40% the bank allows
+    const maxPay = pMode === 'income' ? Math.max(raw * 0.4 - obl, 0) : raw;
     const byPay = maxPay / perHK;
+    const cap = prop > 0 ? prop * pLtv : Infinity;
     if (prop > 0) {
       // The lower of: what the payment allows, and the financing cap on this property
-      price = prop; mortgage = Math.min(byPay, prop * pLtv);
+      price = prop; mortgage = Math.min(byPay, cap);
       primarySub = mortgage < byPay ? 'מוגבל לפי תקרת המימון (' + ltvPct + '%)' : 'מוגבל לפי יכולת ההחזר';
     } else {
       mortgage = byPay; price = mortgage / pLtv;
-      primarySub = pMode === 'income' ? 'החזר מקסימלי: ' + fmt(maxPay) + ' ₪' : 'שווי דירה: ' + fmt(price) + ' ₪';
+      primarySub = pMode === 'income' ? 'החזר מקסימלי למשכנתה: ' + fmt(maxPay) + ' ₪' : 'שווי דירה: ' + fmt(price) + ' ₪';
     }
+    if (obl > 0) oblGain = Math.min(raw * 0.4 / perHK, cap) - mortgage;
   } else {
     mortgage = raw; mLabel = 'משכנתה מבוקשת';
     if (prop > mortgage) {
@@ -1305,7 +1345,7 @@ function calcPurchase() {
   else { dash($('p-res-payment')); dash($('p-res-income')); }
   // In income mode the income card would only repeat what was entered
   $('p-res-income').closest('.r-card').style.display = pMode === 'income' ? 'none' : '';
-  $('p-res-payment').closest('.r-card').style.gridColumn = pMode === 'income' ? 'span 2' : '';
+  $('p-res-payment').closest('.r-card').style.gridColumn = pMode === 'income' ? '1 / -1' : '';
   $('p-res-payment-sub').textContent = pTermLabel;
   anim($('p-res-ltv-pct'), ltvTxt+'%');
   $('p-res-ltv-detail').textContent = 'משכנתה '+fmt(mortgage)+' ₪ מתוך שווי '+fmt(price)+' ₪';
@@ -1315,12 +1355,28 @@ function calcPurchase() {
   const warn = $('p-ltv-warn');
   warn.innerHTML = wmsg; warn.style.display = wmsg ? 'block' : 'none';
 
+  // Purchase tax and the cash really needed
+  const investment = pLtv === 0.5;
+  const tax = price > 0 ? purchaseTax(price, investment) : 0;
+  anim($('p-res-tax'), fmt(tax) + ' ₪');
+  $('p-res-tax-sub').textContent = (tax > 0 ? 'סה״כ הון נדרש כולל מס: ' + fmt(equity + tax) + ' ₪ · ' : 'פטור ממס רכישה בדירה יחידה עד 1,978,745 ₪ · ')
+    + (pLtv === 0.7 ? 'בדירה חליפית: בתנאי שהדירה הקודמת תימכר תוך 18 חודשים · ' : '')
+    + 'לפי מדרגות 2026, לא כולל עו״ד, תיווך ושמאי';
+
+  // Existing loans shrink the mortgage — show what closing them could free up
+  const hook = $('p-obl-hook');
+  if (oblGain >= 10000) {
+    hook.innerHTML = '💡 <strong>ההלוואות הקיימות מקטינות את המשכנתה בכ-' + fmt(Math.round(oblGain / 1000) * 1000) + ' ₪.</strong> איחוד או סגירה של ההלוואות לפני הבקשה יכולים להגדיל את המשכנתה שתאושר. <a href="?track=consolidation">בדוק איחוד הלוואות ←</a>';
+    hook.style.display = 'block';
+  } else hook.style.display = 'none';
+
   const modeLabel = { price:'שווי הדירה', equity:'הון עצמי', income:'הכנסה פנויה', payment:'החזר חודשי רצוי', mortgage:'משכנתה מבוקשת' }[pMode];
   LAST.purchase = {
     inputs: [
       ['סוג רכישה', typeLabel],
       ['נקודת התחלה', modeLabel + ': ' + fmt(raw) + ' ₪'],
       ...(prop > 0 ? [['שווי דירה שהוזן', fmt(prop) + ' ₪']] : []),
+      ...(obl > 0 ? [['החזרי הלוואות קיימות', fmt(obl) + ' ₪']] : []),
       ['תקופה', pTermLabel],
     ],
     results: [
@@ -1331,6 +1387,9 @@ function calcPurchase() {
       ['תקופה', pTermLabel],
       ...(mortgage > 0 ? [['החזר חודשי משוער', rangeTxt(payment)]] : []),
       ...(pMode === 'income' || mortgage <= 0 ? [] : [['הכנסה פנויה נדרשת', fmt(income) + ' ₪']]),
+      ['מס רכישה משוער', fmt(tax) + ' ₪'],
+      ...(tax > 0 ? [['סה״כ הון נדרש כולל מס', fmt(equity + tax) + ' ₪']] : []),
+      ...(oblGain >= 10000 ? [['תוספת משכנתה אפשרית בלי ההלוואות', fmt(Math.round(oblGain / 1000) * 1000) + ' ₪']] : []),
     ],
     warning: warn.textContent,
   };
@@ -1347,6 +1406,7 @@ function setModeP(btn) {
   if ($('p-property-input')) $('p-property-input').value = '';
   // Show property field only when mode != price (main input already IS the price)
   $('p-property-row').style.display = (pMode === 'price') ? 'none' : 'block';
+  $('p-obl-row').style.display = (pMode === 'income') ? 'block' : 'none';
   updatePGrad(c.def); calcPurchase();
 }
 function setTypeP(btn) {
@@ -1653,6 +1713,11 @@ updatePGrad(1800000); $('p-property-row').style.display = 'none';
 if($('p-term-fill')) { $('p-term-fill').style.width='100%'; $('p-term-fill').style.left='0'; $('p-term-fill').style.right='auto'; }
 calcPurchase();
 
+// Existing-loans input (income mode)
+$('p-obl-input').addEventListener('input', () => {
+  const el = $('p-obl-input'); const raw = Math.min(parseV(el.value), 1000000);
+  el.value = raw > 0 ? fmt(raw) : ''; calcPurchase();
+});
 // Purchase property input events
 const pPropInput = $('p-property-input');
 if (pPropInput) {
