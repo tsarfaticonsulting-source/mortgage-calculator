@@ -276,6 +276,13 @@
   #world-purchase .r-card.c4 { grid-column: span 2; }
   .hero-quick { display:inline-block; position:relative; z-index:1; margin-top:12px; font-size:13px; color:rgba(255,255,255,.85); }
   footer a { display:inline-block; padding:8px 4px; }
+  .refi-estimate { background:#fffbf0; border:1.5px solid #ffe0b2; border-radius:12px; padding:12px 16px; font-size:13px; line-height:1.7; color:var(--mid); direction:rtl; margin-bottom:12px; }
+  .refi-estimate strong { color:var(--dark); }
+  .refi-hope { background:linear-gradient(135deg,#fff4f0,#ffffff); border:2px solid var(--orange); border-radius:14px; padding:16px 18px; direction:rtl; margin-bottom:12px; box-shadow:0 6px 20px rgba(255,111,64,.15); }
+  .refi-hope-title { font-size:16px; font-weight:900; color:var(--orange); margin-bottom:6px; }
+  .refi-hope-lead { font-size:13.5px; color:var(--dark); line-height:1.6; margin-bottom:6px; }
+  .refi-hope ul { margin:4px 0 8px; padding-right:20px; font-size:13.5px; line-height:1.8; color:var(--dark); }
+  .refi-hope-cta { font-size:14px; font-weight:700; color:var(--teal-dark); }
   .refi-card.neutral { background: var(--cream); border-color: var(--border); }
   .refi-card.neutral .rc-val { color: var(--teal-dark); }
   @media(max-width:580px){ #g-ltv-warn { margin-left: 16px; margin-right: 16px; } }
@@ -887,6 +894,21 @@
             <div class="rc-sub" id="refi-r-total-sub"></div>
           </div>
         </div>
+        <div class="refi-estimate">
+          <strong>⚠️ זו הערכה בלבד.</strong> אין לנו את נתוני המסלולים המדויקים שלך: אילו מסלולים צמודים למדד, מה בפריים ומה בריבית משתנה, ומה הריבית בכל מסלול. החיסכון האמיתי ייקבע רק בבדיקה של דוח היתרות.
+        </div>
+        <div class="refi-hope" id="refi-hope" style="display:none;">
+          <div class="refi-hope-title">💡 גם כשהחישוב לא מראה חיסכון — עדיין ייתכן חיסכון</div>
+          <div class="refi-hope-lead" id="refi-hope-lead"></div>
+          <ul>
+            <li>מסלולים צמודים למדד שבהם הקרן גדלה עם השנים</li>
+            <li>מסלולים עם ריבית גבוהה ביחס להיום</li>
+            <li>פריים ומסלולים בריבית משתנה</li>
+            <li>בניית תמהיל חדש שמתאים למצב שלך היום</li>
+            <li>עלייה בשווי הנכס או שיפור בדירוג האשראי</li>
+          </ul>
+          <div class="refi-hope-cta">שלח לי דוח יתרות — ואבדוק בלי עלות אם יש כאן חיסכון.</div>
+        </div>
         <div class="calc-disclaimer" id="refi-note" style="display:none;margin:0 0 6px;"></div>
       </div>
 
@@ -1144,8 +1166,19 @@ function calcRefi() {
   } else if (totalSave > 0) {
     msg = 'יש פוטנציאל חיסכון. הסכום המדויק תלוי בתמהיל ובריביות שלך — שלח לי את הפרטים ואחזור אליך עם בדיקה מסודרת.';
   }
-  note.textContent = msg + ' החישוב מבוסס על הנחות ממוצעות.';
-  note.style.display = msg ? 'block' : 'none';
+  // No overall saving: show the prominent "there may still be a saving" box instead of the plain note
+  const hope = document.getElementById('refi-hope');
+  if (totalSave <= 0) {
+    document.getElementById('refi-hope-lead').textContent = monthlySave > 0
+      ? 'לפי ההערכה ההחזר החודשי יורד, אבל סך התשלומים עולה. ישנם פרמטרים שעדיין יכולים להביא לחיסכון אמיתי:'
+      : 'לפי ההערכה הכללית אין כאן חיסכון ברור. אבל ישנם פרמטרים שעדיין יכולים להביא לחיסכון:';
+    hope.style.display = 'block';
+    note.style.display = 'none';
+  } else {
+    hope.style.display = 'none';
+    note.textContent = msg;
+    note.style.display = msg ? 'block' : 'none';
+  }
 
   const range = v => fmt(Math.round(v * 0.97 / 10) * 10) + '–' + fmt(Math.round(v * 1.03 / 10) * 10) + ' ₪';
   LAST.refi = {
