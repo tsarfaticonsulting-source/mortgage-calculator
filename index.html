@@ -640,6 +640,16 @@
           <input style="padding:13px 14px 13px 46px; font-size:20px;" class="main-input" type="text" id="g-property-input" placeholder="הזן שווי נכס" inputmode="numeric" />
         </div>
       </div>
+      <!-- Existing first-lien mortgage (second lien only) -->
+      <div id="g-existing-row" style="margin-top:18px; display:none;">
+        <div class="input-top" style="margin-bottom:8px;">
+          <span class="input-title" style="font-size:13px;">יתרת המשכנתה הקיימת על הנכס <span style="font-size:11px;font-weight:400;color:var(--light);">(לחישוב אחוז המימון הכולל)</span></span>
+        </div>
+        <div class="input-wrap">
+          <span class="i-symbol" style="font-size:16px;">₪</span>
+          <input style="padding:13px 14px 13px 46px; font-size:20px;" class="main-input" type="text" id="g-existing-input" placeholder="הזן יתרת משכנתה קיימת" inputmode="numeric" />
+        </div>
+      </div>
     </div>
 
     <div class="results-sec">
@@ -671,7 +681,7 @@
         </div>
         <div class="r-card c-ltv" id="g-shpitzer-ltv-card" style="display:none;">
           <span class="r-icon">📐</span>
-          <div class="r-label">אחוז מימון (LTV)</div>
+          <div class="r-label" id="g-shpitzer-ltv-label">אחוז מימון (LTV)</div>
           <div class="r-val" id="g-shpitzer-ltv">—</div>
           <div class="r-sub" id="g-shpitzer-ltv-sub">מתוך שווי הנכס</div>
         </div>
@@ -1358,7 +1368,10 @@ function calcGeneral() {
   // Property value (optional) for LTV
   const propEl = $('g-property-input');
   const propVal = propEl ? parseV(propEl.value) : 0;
-  const hasProperty = propVal > 0 && propVal > loan; // only valid if property > loan
+  // Second lien: the existing first mortgage counts toward total financing
+  const existing = gRank === 2 ? (parseV($('g-existing-input').value) || 0) : 0;
+  const totalDebt = loan + existing;
+  const hasProperty = propVal > 0 && propVal > totalDebt; // only valid if property > total debt
 
   // Show correct results panel
   $('g-results-shpitzer').style.display = gTrack==='shpitzer' ? 'grid' : 'none';
@@ -1376,10 +1389,13 @@ function calcGeneral() {
     anim($('g-res-income'),  fmt(income)+' ₪');
     // LTV
     if (hasProperty) {
-      const ltv = (loan/propVal*100).toFixed(1);
+      const ltv = (totalDebt/propVal*100).toFixed(1);
       $('g-shpitzer-ltv-card').style.display = 'block';
       anim($('g-shpitzer-ltv'), ltv+'%');
-      $('g-shpitzer-ltv-sub').textContent = 'הלוואה '+fmt(loan)+' ₪ מתוך שווי '+fmt(propVal)+' ₪';
+      $('g-shpitzer-ltv-label').textContent = existing > 0 ? 'אחוז מימון כולל (LTV)' : 'אחוז מימון (LTV)';
+      $('g-shpitzer-ltv-sub').textContent = existing > 0
+        ? 'משכנתה קיימת '+fmt(existing)+' ₪ + הלוואה '+fmt(loan)+' ₪ מתוך שווי '+fmt(propVal)+' ₪'
+        : 'הלוואה '+fmt(loan)+' ₪ מתוך שווי '+fmt(propVal)+' ₪';
     } else {
       $('g-shpitzer-ltv-card').style.display = 'none';
     }
@@ -1440,11 +1456,15 @@ function calcGeneral() {
   // LTV warnings
   const warn = $('g-ltv-warn');
   let wmsg = '';
-  if (propVal > 0 && propVal <= loan) {
-    wmsg = '<strong>שים לב:</strong> שווי הנכס שהוזן נמוך מסכום ההלוואה, ולכן לא נכלל בחישוב. כדאי לבדוק את הנתון.';
+  if (propVal > 0 && propVal <= totalDebt) {
+    wmsg = existing > 0
+      ? '<strong>שים לב:</strong> שווי הנכס שהוזן נמוך מסך המשכנתה הקיימת וההלוואה המבוקשת, ולכן לא נכלל בחישוב. כדאי לבדוק את הנתונים.'
+      : '<strong>שים לב:</strong> שווי הנכס שהוזן נמוך מסכום ההלוואה, ולכן לא נכלל בחישוב. כדאי לבדוק את הנתון.';
   } else if (hasProperty) {
-    const ltv = loan / propVal * 100;
-    if (gRank === 1 && gLender === 'bank' && ltv > 50.05) {
+    const ltv = totalDebt / propVal * 100;
+    if (gRank === 2 && ltv > 70.05) {
+      wmsg = '<strong>מימון כולל גבוה:</strong> יחד עם המשכנתה הקיימת, סך החוב על הנכס יגיע לכ-' + ltv.toFixed(1) + '% משווי הנכס. בהלוואה בדרגה שנייה זה דורש בדיקה פרטנית — אופיר יבדוק אם זה אפשרי במקרה שלך.';
+    } else if (gRank === 1 && gLender === 'bank' && ltv > 50.05) {
       wmsg = '<strong>מעל תקרת המימון:</strong> בהלוואה בנקאית לכל מטרה המימון מוגבל בדרך כלל ל-50% משווי הנכס — עד כ-' + fmt(propVal * 0.5) + ' ₪ על נכס בשווי ' + fmt(propVal) + ' ₪. אופיר יבדוק איתך את האפשרויות.';
     } else if (gTrack === 'balloon' && gv.total24 / propVal * 100 > 70.05 && ltv <= 70.05) {
       wmsg = '<strong>שים לב:</strong> בבלון הריבית מצטברת על הקרן, ואחרי 24 חודשים החוב יגיע לכ-' + (gv.total24 / propVal * 100).toFixed(1) + '% משווי הנכס. אופיר יבדוק איתך את משך ההלוואה המתאים.';
@@ -1462,6 +1482,7 @@ function calcGeneral() {
     ['מסלול', trackLabel],
     ['סכום הלוואה', fmt(loan) + ' ₪'],
     ...(propVal > 0 ? [['שווי נכס שהוזן', fmt(propVal) + ' ₪']] : []),
+    ...(existing > 0 ? [['יתרת משכנתה קיימת', fmt(existing) + ' ₪']] : []),
     ...(gTrack === 'shpitzer' ? [['תקופה', gTerm + ' שנה']] : []),
   ];
   let results;
@@ -1472,7 +1493,7 @@ function calcGeneral() {
   } else {
     results = [['סכום הלוואה', fmt(loan) + ' ₪'], ['מסלול', 'בלון מלא — הכל בסוף התקופה'], ['לפירעון אחרי 12 חודשים', fmt(gv.total12) + ' ₪'], ['לפירעון אחרי 24 חודשים', fmt(gv.total24) + ' ₪']];
   }
-  if (hasProperty) results.push(['אחוז מימון (LTV)', (loan / propVal * 100).toFixed(1) + '%']);
+  if (hasProperty) results.push(['אחוז מימון (LTV)', (totalDebt / propVal * 100).toFixed(1) + '%']);
   LAST.general = { inputs, results, warning: warn.textContent };
 }
 
@@ -1480,6 +1501,7 @@ function setRank(btn) {
   document.querySelectorAll('[data-rank]').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   gRank = parseInt(btn.dataset.rank);
+  $('g-existing-row').style.display = gRank === 2 ? 'block' : 'none';
 
   if (gRank === 2) {
     gLender = 'nonbank';
@@ -1608,6 +1630,14 @@ fetch('/.netlify/functions/get-prime')
   })
   .catch(() => {});
 
+// Existing mortgage input (second lien)
+const gExistInput = $('g-existing-input');
+if (gExistInput) {
+  gExistInput.addEventListener('input', () => { const raw = parseV(gExistInput.value); gExistInput.value = raw > 0 ? fmt(raw) : ''; calcGeneral(); });
+  gExistInput.addEventListener('focus', () => { const el = gExistInput; el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
+  gExistInput.addEventListener('blur', () => { const raw = parseV(gExistInput.value); gExistInput.value = raw > 0 ? fmt(raw) : ''; calcGeneral(); });
+}
+
 // Property value input events
 const gPropInput = $('g-property-input');
 if (gPropInput) {
@@ -1629,10 +1659,13 @@ if (gPropInput) {
 <script>
 // ── Google reviews: fill in to show them above every lead form ──
 const GOOGLE_REVIEWS = {
-  url: '',        // link to the Google reviews page
-  rating: '',     // e.g. '5.0'
-  count: '',      // e.g. '27'
-  quotes: [],     // e.g. [{ text: 'ליווי מקצועי מההתחלה ועד הסוף', name: 'דנה כ.' }]
+  url: 'https://share.google/LmURRIh5HDSwH9jMw',
+  rating: '5.0',
+  count: '16',
+  quotes: [
+    { text: 'אם אתם מחפשים יועץ משכנתאות מקצועי, אמין ואכפתי – אופיר הוא ללא ספק הכתובת!', name: 'רועי ג.' },
+    { text: 'ממליצים בחום על צרפתי משכנתאות! קיבלנו ליווי מעולה לאורך כל התהליך.', name: 'תמי מ.' },
+  ],
 };
 (function renderReviews() {
   if (!GOOGLE_REVIEWS.url) return;
