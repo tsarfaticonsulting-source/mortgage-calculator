@@ -1,130 +1,189 @@
+// Sends the calculation summary to the visitor and the lead to the owner.
+// All input is validated and escaped on the server; the email content is built
+// only from short text rows, never from raw HTML sent by the browser.
+
+const OWNER_EMAIL = 'tsarfati.consulting@gmail.com';
+const SITE_URL = 'https://tsarfati-mashkanta.com';
+const ALLOWED_HOSTS = ['tsarfati-mashkanta.com', 'www.tsarfati-mashkanta.com', 'tsarfati-mashkanta.netlify.app'];
+const WORLD_LABELS = { purchase: 'רכישה', general: 'כל מטרה', refi: 'מחזור משכנתה' };
+const MIN_FILL_MS = 3000;          // a person needs at least a few seconds to fill the form
+const RATE_LIMIT = { windowMs: 10 * 60 * 1000, max: 5 }; // per IP, per function instance
+
+const hits = new Map();
+
+const json = (statusCode, body) => ({
+  statusCode,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+const esc = v => String(v ?? '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+
+function normalizePhone(raw) {
+  let d = String(raw ?? '').replace(/[^\d+]/g, '');
+  if (d.startsWith('+972')) d = '0' + d.slice(4);
+  else if (d.startsWith('972')) d = '0' + d.slice(3);
+  return /^05\d{8}$/.test(d) ? d : null;
+}
+
+function cleanRows(rows, maxRows) {
+  if (!Array.isArray(rows)) return [];
+  return rows.slice(0, maxRows)
+    .filter(r => Array.isArray(r) && r.length === 2)
+    .map(([k, v]) => [clean(k, 60), clean(v, 120)])
+    .filter(([k, v]) => k && v);
+}
+
+function hostAllowed(event) {
+  const h = event.headers || {};
+  const src = h.origin || h.Origin || h.referer || h.Referer || '';
+  try {
+    const host = new URL(src).hostname;
+    return ALLOWED_HOSTS.includes(host) || /^deploy-preview-\d+--tsarfati-mashkanta\.netlify\.app$/.test(host);
+  } catch { return false; }
+}
+
+function rateLimited(ip) {
+  const now = Date.now();
+  const list = (hits.get(ip) || []).filter(t => now - t < RATE_LIMIT.windowMs);
+  list.push(now);
+  hits.set(ip, list);
+  return list.length > RATE_LIMIT.max;
+}
+
+const tableHtml = rows => rows.map(([k, v], i) => {
+  const bg = i % 2 === 0 ? '#f0f7f6' : '#ffffff';
+  return `<tr style="background:${bg};"><td style="padding:11px 16px;font-size:14px;color:#444;border-bottom:1px solid #e0eeec;">${esc(k)}</td><td style="padding:11px 16px;font-size:14px;font-weight:700;color:#1a5c52;text-align:left;border-bottom:1px solid #e0eeec;"><span dir="ltr">${esc(v)}</span></td></tr>`;
+}).join('');
+
 exports.handler = async (event) => {
-  if (event.httpMethod !== 'POST') {
-    return { statusCode: 405, body: 'Method Not Allowed' };
-  }
+  if (event.httpMethod !== 'POST') return json(405, { error: 'Method Not Allowed' });
 
   const RESEND_API_KEY = process.env.RESEND_API_KEY;
   if (!RESEND_API_KEY) {
-    return { statusCode: 500, body: JSON.stringify({ error: 'Missing API key' }) };
+    console.error('send-email: RESEND_API_KEY is not set');
+    return json(500, { error: 'server' });
   }
 
-  let payload;
-  try {
-    payload = JSON.parse(event.body);
-  } catch {
-    return { statusCode: 400, body: JSON.stringify({ error: 'Invalid JSON' }) };
+  if (!hostAllowed(event)) return json(403, { error: 'forbidden' });
+
+  const ip = (event.headers && (event.headers['x-nf-client-connection-ip'] || event.headers['x-forwarded-for'])) || 'unknown';
+  if (rateLimited(String(ip).split(',')[0].trim())) return json(429, { error: 'rate' });
+
+  if ((event.body || '').length > 20000) return json(413, { error: 'too large' });
+
+  let p;
+  try { p = JSON.parse(event.body); } catch { return json(400, { error: 'invalid' }); }
+
+  // Bot checks: hidden field must stay empty, and the form can't be filled instantly.
+  if (p.website) return json(200, { success: true });
+  if (typeof p.elapsedMs === 'number' && p.elapsedMs < MIN_FILL_MS) return json(200, { success: true });
+
+  const fullName = clean(p.fullName, 60);
+  const phone = normalizePhone(p.phone);
+  const email = clean(p.email, 120).toLowerCase();
+  const world = WORLD_LABELS[p.world] ? p.world : null;
+  const consent = p.consent === true;
+
+  if (!fullName || !phone || !/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email) || !world || !consent) {
+    return json(400, { error: 'invalid' });
   }
 
-  const { fullName, phone, email, calcSummary, firstName, world, rows } = payload;
-
-  if (!fullName || !phone || !email) {
-    return { statusCode: 400, body: JSON.stringify({ error: 'Missing required fields' }) };
-  }
-
-  const today = new Date().toLocaleDateString('he-IL');
-  const logoUrl = 'https://raw.githubusercontent.com/tsarfaticonsulting-source/mortgage-calculator/main/logo.png';
-
-  let tableRows = '';
-  if (rows && rows.length) {
-    rows.forEach((r, i) => {
-      const bg = i % 2 === 0 ? '#f0f7f6' : '#ffffff';
-      tableRows += `<tr style="background:${bg};"><td style="padding:11px 16px;font-size:14px;color:#444;border-bottom:1px solid #e0eeec;">${r[0]}</td><td style="padding:11px 16px;font-size:14px;font-weight:700;color:#1a5c52;text-align:left;direction:ltr;border-bottom:1px solid #e0eeec;">${r[1]}</td></tr>`;
-    });
-  }
+  const firstName = fullName.split(/\s+/)[0];
+  const rows = cleanRows(p.rows, 16);            // shown to the visitor and the owner
+  const ownerRows = cleanRows(p.ownerRows, 24);  // extra inputs, owner only
+  const sourceRows = cleanRows(p.source, 8);     // campaign / UTM, owner only
+  const today = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' });
+  const consentAt = new Date().toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' });
+  const logoUrl = `${SITE_URL}/img/logo-email.png`;
+  const isCredit = world === 'general';
 
   const clientHtml = `<!DOCTYPE html>
 <html lang="he" dir="rtl">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-*{box-sizing:border-box;}
-body{margin:0;padding:20px 0;background:#f0f4f3;font-family:Arial,Helvetica,sans-serif;direction:rtl;}
-.card{max-width:560px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 6px 30px rgba(0,0,0,0.10);}
-.header{background:#fff;padding:24px 20px 18px;text-align:center;border-bottom:2px solid #e8f0ef;}
-.title-bar{background:#1a5c52;padding:16px 24px;text-align:center;}
-.title-bar h2{margin:0;font-size:18px;color:#fff;}
-.title-bar p{margin:5px 0 0;font-size:12px;color:rgba(255,255,255,0.75);}
-.body{padding:20px 24px 10px;}
-.body p{margin:0 0 8px;font-size:14px;color:#333;line-height:1.8;}
-.table-wrap{padding:12px 18px;}
-.data-table{width:100%;border-collapse:collapse;border-radius:10px;overflow:hidden;border:1px solid #d0e8e4;}
-.data-table .thead td{background:#1a5c52;color:white;padding:11px 16px;font-size:13px;font-weight:700;}
-.data-table tr:nth-child(even) td{background:#f0f7f6;}
-.data-table tr:nth-child(odd) td{background:#fff;}
-.data-table td{padding:12px 16px;font-size:14px;border-bottom:1px solid #e8f0ef;color:#333;}
-.val{font-weight:700;color:#1a5c52;text-align:left;direction:ltr;}
-.disclaimer{margin:4px 18px 14px;background:#fffbf0;border:1px solid #ffe0b2;border-radius:8px;padding:10px 14px;font-size:11px;color:#999;line-height:1.7;text-align:center;}
-.cta{padding:6px 18px 26px;text-align:center;}
-.cta a{display:inline-block;background:#e8622a;color:white;padding:14px 36px;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;}
-.footer{background:#1a5c52;padding:16px 20px;text-align:center;color:rgba(255,255,255,0.75);font-size:11px;line-height:2;}
-</style>
-</head>
-<body>
-<div class="card">
-  <div class="header">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:20px 0;background:#f0f4f3;font-family:Arial,Helvetica,sans-serif;direction:rtl;">
+<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 6px 30px rgba(0,0,0,0.10);">
+  <div style="background:#fff;padding:24px 20px 18px;text-align:center;border-bottom:2px solid #e8f0ef;">
     <img src="${logoUrl}" width="200" alt="צרפתי ייעוץ משכנתאות ופיננסים" style="display:block;margin:0 auto;">
   </div>
-  <div class="title-bar">
-    <h2>סיכום חישוב משכנתה</h2>
-    <p>עבור: ${fullName} &nbsp;|&nbsp; ${today}</p>
+  <div style="background:#1a5c52;padding:16px 24px;text-align:center;">
+    <h2 style="margin:0;font-size:18px;color:#fff;">סיכום חישוב – ${esc(WORLD_LABELS[world])}</h2>
+    <p style="margin:5px 0 0;font-size:12px;color:rgba(255,255,255,0.75);">עבור: ${esc(fullName)} &nbsp;|&nbsp; ${esc(today)}</p>
   </div>
-  <div class="body">
-    <p>שלום ${firstName},</p>
-    <p>מצורף סיכום חישוב המשכנתה שביצעת באתר שלנו. החישוב מבוסס על הנחות ממוצעות ומיועד לתת לך תמונה ראשונית.</p>
+  <div style="padding:20px 24px 10px;">
+    <p style="margin:0 0 8px;font-size:14px;color:#333;line-height:1.8;">שלום ${esc(firstName)},</p>
+    <p style="margin:0 0 8px;font-size:14px;color:#333;line-height:1.8;">זה סיכום החישוב שביצעת באתר. החישוב מבוסס על הנחות ממוצעות ונותן תמונה ראשונית. אופיר יחזור אליך בהקדם עם בדיקה אישית.</p>
   </div>
-  <div class="table-wrap">
-    <table class="data-table">
-      <tr class="thead"><td>פרטי החישוב</td><td class="val">ערך</td></tr>
-      ${tableRows}
+  <div style="padding:12px 18px;">
+    <table style="width:100%;border-collapse:collapse;border:1px solid #d0e8e4;">
+      <tr><td style="background:#1a5c52;color:#fff;padding:11px 16px;font-size:13px;font-weight:700;">פרטי החישוב</td><td style="background:#1a5c52;color:#fff;padding:11px 16px;font-size:13px;font-weight:700;text-align:left;">ערך</td></tr>
+      ${tableHtml(rows)}
     </table>
   </div>
-  <div class="disclaimer">* החישוב מבוסס על הנחות ממוצעות ואינו מהווה התחייבות או הצעת מחיר. לניתוח מדויק — פנה אלינו לייעוץ.</div>
-  <div class="cta">
-    <a href="https://wa.me/972544998889?text=%D7%94%D7%99%D7%99%20%D7%90%D7%95%D7%A4%D7%99%D7%A8%2C%20%D7%94%D7%A9%D7%AA%D7%9E%D7%A9%D7%AA%D7%99%20%D7%91%D7%9E%D7%97%D7%A9%D7%91%D7%95%D7%9F%20%D7%94%D7%9E%D7%A9%D7%9B%D7%A0%D7%AA%D7%94%20%D7%95%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%99%D7%97%D7%AA%20%D7%99%D7%99%D7%A2%D7%95%D7%A5">📞 דבר עם אופיר עכשיו ←</a>
+  <div style="margin:4px 18px 14px;background:#fffbf0;border:1px solid #ffe0b2;border-radius:8px;padding:10px 14px;font-size:11px;color:#777;line-height:1.7;text-align:center;">
+    * החישוב מבוסס על הנחות ממוצעות ואינו מהווה התחייבות או הצעת מחיר.${isCredit ? '<br>אי עמידה בפירעון ההלוואה עלולה לגרור חיוב בריבית פיגורים והליכי הוצאה לפועל.' : ''}
   </div>
-  <div class="footer">
-    054-499-8889 &nbsp;|&nbsp; tsarfati.consulting@gmail.com<br>
-    נעמי שמר 5, קריית אונו &nbsp;|&nbsp; <a href="https://www.tsarfaticonsulting.com" style="color:rgba(255,255,255,0.9);text-decoration:underline;">www.tsarfaticonsulting.com</a>
+  <div style="padding:6px 18px 26px;text-align:center;">
+    <a href="https://wa.me/972544998889?text=${encodeURIComponent('היי אופיר, השתמשתי במחשבון המשכנתה ואשמח לשיחת ייעוץ')}" style="display:inline-block;background:#e8622a;color:#fff;padding:14px 36px;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;">💬 דבר עם אופיר בוואטסאפ</a>
+  </div>
+  <div style="background:#1a5c52;padding:16px 20px;text-align:center;color:rgba(255,255,255,0.75);font-size:11px;line-height:2;">
+    054-499-8889 &nbsp;|&nbsp; ${OWNER_EMAIL}<br>
+    נעמי שמר 5, קריית אונו &nbsp;|&nbsp; <a href="https://www.tsarfaticonsulting.com" style="color:rgba(255,255,255,0.9);text-decoration:underline;">www.tsarfaticonsulting.com</a><br>
+    <a href="${SITE_URL}/privacy.html" style="color:rgba(255,255,255,0.75);text-decoration:underline;">מדיניות פרטיות</a>
   </div>
 </div>
 </body></html>`;
+
+  const waText = encodeURIComponent(`היי ${firstName}, ראיתי שביצעת חישוב במחשבון המשכנתה שלי. אשמח לעזור!`);
+  const section = (title, list) => list.length ? `<h3 style="color:#1a5c52;font-size:15px;margin:18px 0 6px;">${title}</h3><table style="width:100%;border-collapse:collapse;">${tableHtml(list)}</table>` : '';
 
   const ownerHtml = `<!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head><meta charset="UTF-8"></head>
 <body style="font-family:Arial,sans-serif;direction:rtl;padding:20px;background:#f5f5f5;">
-  <div style="max-width:500px;margin:0 auto;background:white;border-radius:10px;padding:24px;border-right:5px solid #1a5c52;">
-    <h2 style="color:#1a5c52;margin-top:0;">🔔 ליד חדש ממחשבון המשכנתה</h2>
+  <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:10px;padding:24px;border-right:5px solid #1a5c52;">
+    <h2 style="color:#1a5c52;margin-top:0;">🔔 ליד חדש – ${esc(WORLD_LABELS[world])}</h2>
     <table cellpadding="8" cellspacing="0" style="width:100%;border-collapse:collapse;">
-      <tr style="background:#f0f7f6;"><td style="font-weight:700;width:100px;">שם</td><td>${fullName}</td></tr>
+      <tr style="background:#f0f7f6;"><td style="font-weight:700;width:110px;">שם</td><td>${esc(fullName)}</td></tr>
       <tr><td style="font-weight:700;">נייד</td><td><a href="tel:${phone}">${phone}</a></td></tr>
-      <tr style="background:#f0f7f6;"><td style="font-weight:700;">מייל</td><td><a href="mailto:${email}">${email}</a></td></tr>
-      <tr><td style="font-weight:700;">עולם</td><td>${world === 'purchase' ? 'רכישה' : world === 'refi' ? 'מחזור' : 'כל מטרה'}</td></tr>
+      <tr style="background:#f0f7f6;"><td style="font-weight:700;">מייל</td><td><a href="mailto:${esc(email)}">${esc(email)}</a></td></tr>
+      <tr><td style="font-weight:700;">הסכמה</td><td>אישר/ה יצירת קשר · ${esc(consentAt)}</td></tr>
     </table>
-    <div style="margin-top:16px;padding:12px;background:#f0f7f6;border-radius:6px;font-size:13px;color:#333;">
-      <strong>פרטי חישוב:</strong><br>${calcSummary}
-    </div>
-    <div style="margin-top:16px;text-align:center;">
-      <a href="https://wa.me/972${phone.replace(/^0/, '')}?text=${encodeURIComponent('היי ' + firstName + ', ראיתי שביצעת חישוב במחשבון המשכנתה שלי. אשמח לעזור!')}" style="display:inline-block;background:#25d366;color:white;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:700;">📱 שלח וואטסאפ ל${firstName}</a>
+    ${section('מה הגולש הזין', ownerRows)}
+    ${section('התוצאות שהוצגו לו', rows)}
+    ${section('מקור הגעה', sourceRows)}
+    <div style="margin-top:18px;text-align:center;">
+      <a href="https://wa.me/972${phone.slice(1)}?text=${waText}" style="display:inline-block;background:#25d366;color:#fff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:700;">📱 שלח וואטסאפ ל${esc(firstName)}</a>
     </div>
   </div>
 </body></html>`;
 
-  async function sendMail(to, subject, html) {
+  async function sendMail(to, subject, html, replyTo) {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + RESEND_API_KEY },
-      body: JSON.stringify({ from: 'Tsarfati Mortgage <noreply@tsarfati-mashkanta.com>', to: [to], subject, html })
+      body: JSON.stringify({ from: 'Tsarfati Mortgage <noreply@tsarfati-mashkanta.com>', to: [to], subject, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
     });
-    if (!res.ok) throw new Error('Resend error: ' + await res.text());
+    if (!res.ok) throw new Error('Resend ' + res.status + ': ' + await res.text());
     return res.json();
   }
 
+  // The lead to the owner comes first: if it arrives, the request succeeded.
   try {
-    await sendMail(email, 'סיכום חישוב המשכנתה שלך — צרפתי ייעוץ משכנתאות', clientHtml);
-    await sendMail('tsarfati.consulting@gmail.com', `ליד חדש — ${fullName} — חישוב משכנתה`, ownerHtml);
-    return { statusCode: 200, body: JSON.stringify({ success: true }) };
+    await sendMail(OWNER_EMAIL, `ליד חדש — ${fullName} — ${WORLD_LABELS[world]}`, ownerHtml, email);
   } catch (err) {
-    console.error('Email error:', err);
-    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
+    console.error('send-email owner:', err.message);
+    return json(502, { error: 'send' });
   }
+  try {
+    await sendMail(email, 'סיכום החישוב שלך — צרפתי ייעוץ משכנתאות', clientHtml, OWNER_EMAIL);
+  } catch (err) {
+    console.error('send-email client:', err.message);
+    return json(200, { success: true, clientMail: false });
+  }
+  return json(200, { success: true, clientMail: true });
 };
