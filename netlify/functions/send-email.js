@@ -11,6 +11,18 @@ const RATE_LIMIT = { windowMs: 10 * 60 * 1000, max: 5 }; // per IP, per function
 
 const hits = new Map();
 
+// Only these labels and value shapes may appear in the email sent to the visitor,
+// so the function can't be used to send arbitrary text from the site's domain.
+const CLIENT_LABELS = new Set([
+  'שווי דירה', 'משכנתה מקסימלית', 'משכנתה מבוקשת', 'הון עצמי נדרש', 'אחוז מימון (LTV)', 'תקופה',
+  'החזר חודשי משוער', 'הכנסה פנויה נדרשת', 'סכום הלוואה', 'מסלול', 'תשלום חודשי משוער',
+  'סך ריבית ל-12 חודשים', 'סך ריבית ל-24 חודשים', 'לפירעון אחרי 12 חודשים', 'לפירעון אחרי 24 חודשים',
+  'החזר חודשי נוכחי', 'החזר חדש משוער', 'פריסה חדשה', 'שינוי בהחזר החודשי', 'עלות הארכת התקופה', 'חיסכון כולל משוער',
+]);
+const CLIENT_TEXT_VALUES = new Set(['גרייס — ריבית בלבד', 'בלון מלא — הכל בסוף התקופה']);
+const NUMERIC_VALUE = /^[+\-]?[\d,.]+(\s*[–-]\s*[\d,.]+)?\s*(₪|%|שנה)?$/;
+const safeClientRow = ([k, v]) => CLIENT_LABELS.has(k) && (CLIENT_TEXT_VALUES.has(v) || NUMERIC_VALUE.test(v));
+
 const json = (statusCode, body) => ({
   statusCode,
   headers: { 'Content-Type': 'application/json' },
@@ -57,7 +69,8 @@ function rateLimited(ip) {
 
 const tableHtml = rows => rows.map(([k, v], i) => {
   const bg = i % 2 === 0 ? '#f0f7f6' : '#ffffff';
-  return `<tr style="background:${bg};"><td style="padding:11px 16px;font-size:14px;color:#444;border-bottom:1px solid #e0eeec;">${esc(k)}</td><td style="padding:11px 16px;font-size:14px;font-weight:700;color:#1a5c52;text-align:left;border-bottom:1px solid #e0eeec;"><span dir="ltr">${esc(v)}</span></td></tr>`;
+  const val = /^[+\-\d]/.test(v) ? `<span dir="ltr">${esc(v)}</span>` : esc(v);
+  return `<tr style="background:${bg};"><td style="padding:11px 16px;font-size:14px;color:#444;border-bottom:1px solid #e0eeec;">${esc(k)}</td><td style="padding:11px 16px;font-size:14px;font-weight:700;color:#1a5c52;text-align:left;border-bottom:1px solid #e0eeec;">${val}</td></tr>`;
 }).join('');
 
 exports.handler = async (event) => {
@@ -79,22 +92,25 @@ exports.handler = async (event) => {
   let p;
   try { p = JSON.parse(event.body); } catch { return json(400, { error: 'invalid' }); }
 
-  // Bot checks: hidden field must stay empty, and the form can't be filled instantly.
-  if (p.website) return json(200, { success: true });
-  if (typeof p.elapsedMs === 'number' && p.elapsedMs < MIN_FILL_MS) return json(200, { success: true });
+  // Bot signals: hidden field filled, or the page was open only a moment.
+  // Such leads still reach the owner (flagged), but get no email of their own.
+  const suspicious = !!p.website || typeof p.elapsedMs !== 'number' || p.elapsedMs < MIN_FILL_MS;
 
-  const fullName = clean(p.fullName, 60);
+  const fullName = clean(p.fullName, 40);
   const phone = normalizePhone(p.phone);
   const email = clean(p.email, 120).toLowerCase();
+  const emailOk = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email);
   const world = WORLD_LABELS[p.world] ? p.world : null;
   const consent = p.consent === true;
 
-  if (!fullName || !phone || !/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email) || !world || !consent) {
+  const nameOk = /^[\p{L}\s'".\-]{2,40}$/u.test(fullName);
+  if (!nameOk || !phone || (email && !emailOk) || !world || !consent) {
     return json(400, { error: 'invalid' });
   }
 
   const firstName = fullName.split(/\s+/)[0];
-  const rows = cleanRows(p.rows, 16);            // shown to the visitor and the owner
+  const rows = cleanRows(p.rows, 16);            // results shown on the page
+  const clientRows = rows.filter(safeClientRow); // only known, numeric rows go to the visitor
   const ownerRows = cleanRows(p.ownerRows, 24);  // extra inputs, owner only
   const sourceRows = cleanRows(p.source, 8);     // campaign / UTM, owner only
   const today = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' });
@@ -121,7 +137,7 @@ exports.handler = async (event) => {
   <div style="padding:12px 18px;">
     <table style="width:100%;border-collapse:collapse;border:1px solid #d0e8e4;">
       <tr><td style="background:#1a5c52;color:#fff;padding:11px 16px;font-size:13px;font-weight:700;">פרטי החישוב</td><td style="background:#1a5c52;color:#fff;padding:11px 16px;font-size:13px;font-weight:700;text-align:left;">ערך</td></tr>
-      ${tableHtml(rows)}
+      ${tableHtml(clientRows)}
     </table>
   </div>
   <div style="margin:4px 18px 14px;background:#fffbf0;border:1px solid #ffe0b2;border-radius:8px;padding:10px 14px;font-size:11px;color:#777;line-height:1.7;text-align:center;">
@@ -147,10 +163,11 @@ exports.handler = async (event) => {
 <body style="font-family:Arial,sans-serif;direction:rtl;padding:20px;background:#f5f5f5;">
   <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:10px;padding:24px;border-right:5px solid #1a5c52;">
     <h2 style="color:#1a5c52;margin-top:0;">🔔 ליד חדש – ${esc(WORLD_LABELS[world])}</h2>
+    ${suspicious ? '<p style="background:#fff4f0;border:1px solid #ff6f40;border-radius:6px;padding:8px 12px;color:#9a3412;font-size:13px;">⚠️ ייתכן שזו פנייה אוטומטית (בוט): הטופס נשלח מהר מאוד או ששדה נסתר מולא. כדאי לוודא לפני שמתקשרים.</p>' : ''}
     <table cellpadding="8" cellspacing="0" style="width:100%;border-collapse:collapse;">
       <tr style="background:#f0f7f6;"><td style="font-weight:700;width:110px;">שם</td><td>${esc(fullName)}</td></tr>
       <tr><td style="font-weight:700;">נייד</td><td><a href="tel:${phone}">${phone}</a></td></tr>
-      <tr style="background:#f0f7f6;"><td style="font-weight:700;">מייל</td><td><a href="mailto:${esc(email)}">${esc(email)}</a></td></tr>
+      <tr style="background:#f0f7f6;"><td style="font-weight:700;">מייל</td><td>${email ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : 'לא נמסר'}</td></tr>
       <tr><td style="font-weight:700;">הסכמה</td><td>אישר/ה יצירת קשר · ${esc(consentAt)}</td></tr>
     </table>
     ${section('מה הגולש הזין', ownerRows)}
@@ -174,11 +191,12 @@ exports.handler = async (event) => {
 
   // The lead to the owner comes first: if it arrives, the request succeeded.
   try {
-    await sendMail(OWNER_EMAIL, `ליד חדש — ${fullName} — ${WORLD_LABELS[world]}`, ownerHtml, email);
+    await sendMail(OWNER_EMAIL, `${suspicious ? '[לבדיקה] ' : ''}ליד חדש — ${fullName} — ${WORLD_LABELS[world]}`, ownerHtml, email || undefined);
   } catch (err) {
     console.error('send-email owner:', err.message);
     return json(502, { error: 'send' });
   }
+  if (!email || suspicious) return json(200, { success: true, clientMail: false });
   try {
     await sendMail(email, 'סיכום החישוב שלך — צרפתי ייעוץ משכנתאות', clientHtml, OWNER_EMAIL);
   } catch (err) {

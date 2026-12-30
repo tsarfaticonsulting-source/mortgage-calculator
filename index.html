@@ -255,19 +255,23 @@
   .email-hint { font-size: 12px; color: #888888; text-align: center; direction: rtl; margin-top: -4px; }
   .lead-title { font-size: 15px; font-weight: 700; color: var(--teal-dark); text-align: center; direction: rtl; margin-bottom: 2px; }
   .hp-field { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; opacity: 0; }
-  .consent-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.6; color: var(--mid); direction: rtl; text-align: right; cursor: pointer; }
-  .consent-row input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: var(--teal); }
-  .consent-row a { color: var(--teal-dark); text-decoration: underline; }
+  .consent-row { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; line-height: 1.6; color: var(--mid); direction: rtl; text-align: right; cursor: pointer; padding: 8px 4px; min-height: 44px; }
+  .consent-row input { width: 22px; height: 22px; margin-top: 1px; flex-shrink: 0; accent-color: var(--teal); }
+  .consent-row a { color: var(--teal-dark); text-decoration: underline; display: inline-block; padding: 4px 0; }
   .email-status .wa-after { display: inline-block; margin-top: 10px; background: #25D366; color: #fff; padding: 10px 20px; border-radius: 10px; text-decoration: none; font-weight: 700; }
   .field-msg { font-size: 12px; color: #c2410c; min-height: 0; margin-top: 6px; direction: rtl; }
   .field-msg:empty { display: none; }
   .ltv-warn { margin-top: 12px; background: #fff4f0; border: 1.5px solid var(--orange); border-radius: 12px; padding: 12px 16px; font-size: 13px; line-height: 1.6; color: var(--dark); direction: rtl; }
   .ltv-warn strong { color: var(--orange); }
   #g-ltv-warn { margin: 0 36px 14px; }
-  .credit-warn { margin: 0 36px 14px; font-size: 11.5px; color: var(--mid); text-align: center; direction: rtl; }
+  .credit-warn { display: block; margin-top: 6px; font-weight: 700; color: var(--mid); }
+  .balloon-zero { font-size: 14px !important; font-weight: 700; color: #fff !important; }
+  .trust-line { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--teal-dark); font-weight: 500; direction: rtl; margin: -2px 0 2px; }
+  .email-capture.done > :not(.email-status) { display: none !important; }
+  .email-capture.done .email-status { font-size: 15px; padding: 8px 0; }
   .refi-card.neutral { background: var(--cream); border-color: var(--border); }
   .refi-card.neutral .rc-val { color: var(--teal-dark); }
-  @media(max-width:580px){ #g-ltv-warn, .credit-warn { margin-left: 16px; margin-right: 16px; } }
+  @media(max-width:580px){ #g-ltv-warn { margin-left: 16px; margin-right: 16px; } }
   @media(max-width:580px){
     .calc-disclaimer { margin: 0 16px 14px; }
     .email-capture { margin: 0 16px 20px; }
@@ -294,7 +298,9 @@
   .refi-card.highlight { background: #e8f5f3; border-color: var(--teal); }
   .refi-card.saving { background: #fff4f0; border-color: var(--orange); }
   .refi-card .rc-label { font-size: 12px; font-weight: 700; color: var(--light); margin-bottom: 8px; direction: rtl; }
-  .refi-card .rc-val { font-size: 22px; font-weight: 900; color: var(--teal-dark); direction: rtl; }
+  .refi-card .rc-val { font-size: 22px; font-weight: 900; color: var(--teal-dark); direction: rtl; white-space: nowrap; }
+  #refi-r-new { font-size: 19px; }
+  @media(max-width:580px){ .refi-card .rc-val { font-size: 19px; } #refi-r-new { font-size: 16px; } .refi-card { padding: 14px 10px; } }
   .refi-card.saving .rc-val { color: var(--orange); }
   .refi-card .rc-sub { font-size: 11px; color: var(--light); margin-top: 4px; direction: rtl; }
 
@@ -519,10 +525,11 @@
         <div class="lead-title">רוצה לדעת כמה באמת תוכל לקבל? אופיר יבדוק איתך</div>
         <input type="text" id="p-name-input" class="email-input" placeholder="שם מלא" aria-label="שם מלא" autocomplete="name" dir="rtl" />
         <input type="tel" id="p-phone-input" class="email-input" placeholder="מספר נייד" aria-label="מספר נייד" autocomplete="tel" inputmode="tel" dir="rtl" />
-        <input type="email" id="p-email-input" class="email-input" placeholder="כתובת מייל" aria-label="כתובת מייל" autocomplete="email" dir="rtl" />
+        <input type="email" id="p-email-input" class="email-input" placeholder="מייל (לא חובה) — לקבלת סיכום החישוב" aria-label="כתובת מייל, לא חובה" autocomplete="email" dir="rtl" />
         <input type="text" id="p-website" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" />
         <label class="consent-row"><input type="checkbox" id="p-consent" /><span>אני מאשר/ת לצרפתי ייעוץ משכנתאות ופיננסים לשמור את הפרטים שמסרתי ולחזור אליי בנושא הבדיקה. <a href="privacy.html" target="_blank" rel="noopener">מדיניות פרטיות</a></span></label>
-        <button class="email-btn" onclick="sendPdfEmail('purchase')">קבלו ניתוח אישי + סיכום למייל</button>
+        <button class="email-btn" onclick="sendPdfEmail('purchase')">לבדיקה אישית ללא עלות ←</button>
+        <div class="trust-line">✔ יועץ משכנתאות עצמאי — לא מטעם בנק</div>
         <div class="email-hint">🔒 הפרטים נשמרים אצלנו ולא מועברים לגורם אחר לצורכי שיווק</div>
         <div class="email-status" id="p-email-status"></div>
       </div>
@@ -706,7 +713,7 @@
           <div class="p-left">
             <span class="r-icon">🎈</span>
             <div class="r-label">סכום הלוואה — בלון מלא</div>
-            <div class="r-sub">0 ₪ תשלום חודשי • הכל בסוף תקופה</div>
+            <div class="r-sub balloon-zero">0 ₪ תשלום חודשי — הכל בסוף התקופה</div>
           </div>
           <div class="p-right">
             <div class="r-val" id="g-balloon-loan">500,000 ₪</div>
@@ -747,17 +754,11 @@
     </div>
 
     <div class="ltv-warn" id="g-ltv-warn" style="display:none;"></div>
-    <div class="credit-warn">אי עמידה בפירעון ההלוואה עלולה לגרור חיוב בריבית פיגורים והליכי הוצאה לפועל.</div>
-    <div class="rate-note">
-      <strong>⚠️ שים לב:</strong> החישוב מבוסס על ריביות משוערות בלבד. הריבית בפועל משתנה בהתאם לתיק האישי, גורם המימון, שווי הנכס ותנאי השוק. זהו כלי אינדיקטיבי בלבד.
-    </div>
-
-
-
       <!-- Disclaimer -->
       <div class="calc-disclaimer">
         <span id="g-prime-note">החישוב מבוסס על ריבית פריים של 4.75%.</span>
-        שאר ההנחות ממוצעות. ישנם גורמים נוספים שיכולים לשנות את ההחזר החודשי שלך — שלח לי את הפרטים ואבדוק יחד איתך.
+        הריבית בפועל תלויה בתיק האישי, בגורם המממן ובשווי הנכס — אופיר יבדוק איתך את המספרים המדויקים.
+        <span class="credit-warn">אי עמידה בפירעון ההלוואה עלולה לגרור חיוב בריבית פיגורים והליכי הוצאה לפועל.</span>
       </div>
 
       <!-- Email capture -->
@@ -765,10 +766,11 @@
         <div class="lead-title">רוצה הצעה מותאמת אישית? אופיר יבדוק את האפשרויות</div>
         <input type="text" id="g-name-input" class="email-input" placeholder="שם מלא" aria-label="שם מלא" autocomplete="name" dir="rtl" />
         <input type="tel" id="g-phone-input" class="email-input" placeholder="מספר נייד" aria-label="מספר נייד" autocomplete="tel" inputmode="tel" dir="rtl" />
-        <input type="email" id="g-email-input" class="email-input" placeholder="כתובת מייל" aria-label="כתובת מייל" autocomplete="email" dir="rtl" />
+        <input type="email" id="g-email-input" class="email-input" placeholder="מייל (לא חובה) — לקבלת סיכום החישוב" aria-label="כתובת מייל, לא חובה" autocomplete="email" dir="rtl" />
         <input type="text" id="g-website" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" />
         <label class="consent-row"><input type="checkbox" id="g-consent" /><span>אני מאשר/ת לצרפתי ייעוץ משכנתאות ופיננסים לשמור את הפרטים שמסרתי ולחזור אליי בנושא הבדיקה. <a href="privacy.html" target="_blank" rel="noopener">מדיניות פרטיות</a></span></label>
-        <button class="email-btn" onclick="sendPdfEmail('general')">קבלו ניתוח אישי + סיכום למייל</button>
+        <button class="email-btn" onclick="sendPdfEmail('general')">לבדיקה אישית ללא עלות ←</button>
+        <div class="trust-line">✔ יועץ משכנתאות עצמאי — לא מטעם בנק</div>
         <div class="email-hint">🔒 הפרטים נשמרים אצלנו ולא מועברים לגורם אחר לצורכי שיווק</div>
         <div class="email-status" id="g-email-status"></div>
       </div>
@@ -844,27 +846,27 @@
           <div class="refi-card">
             <div class="rc-label">החזר נוכחי</div>
             <div class="rc-val" id="refi-r-current">—</div>
-            <div class="rc-sub">₪ לחודש</div>
+            <div class="rc-sub">לחודש</div>
           </div>
           <div class="refi-card highlight">
             <div class="rc-label">החזר חדש משוער</div>
             <div class="rc-val" id="refi-r-new">—</div>
-            <div class="rc-sub">₪ לחודש (הערכה)</div>
+            <div class="rc-sub">לחודש (הערכה)</div>
           </div>
           <div class="refi-card saving">
             <div class="rc-label">חיסכון חודשי</div>
             <div class="rc-val" id="refi-r-monthly-save">—</div>
-            <div class="rc-sub">₪ בחודש</div>
+            <div class="rc-sub">בחודש</div>
           </div>
           <div class="refi-card saving">
             <div class="rc-label">חיסכון שנתי</div>
             <div class="rc-val" id="refi-r-annual-save">—</div>
-            <div class="rc-sub">₪ בשנה</div>
+            <div class="rc-sub">בשנה</div>
           </div>
           <div class="refi-card saving" id="refi-total-card" style="grid-column:1 / -1;">
             <div class="rc-label" id="refi-r-total-label">חיסכון כולל לאורך חיי המשכנתה</div>
             <div class="rc-val" id="refi-r-total-save">—</div>
-            <div class="rc-sub" id="refi-r-total-sub">₪</div>
+            <div class="rc-sub" id="refi-r-total-sub"></div>
           </div>
         </div>
         <div class="calc-disclaimer" id="refi-note" style="display:none;margin:0 0 6px;"></div>
@@ -881,10 +883,11 @@
         <div class="lead-title">רוצה בדיקת כדאיות מחזור ללא עלות? אופיר יחזור אליך</div>
         <input type="text" id="r-name-input" class="email-input" placeholder="שם מלא" aria-label="שם מלא" autocomplete="name" dir="rtl" />
         <input type="tel" id="r-phone-input" class="email-input" placeholder="מספר נייד" aria-label="מספר נייד" autocomplete="tel" inputmode="tel" dir="rtl" />
-        <input type="email" id="r-email-input" class="email-input" placeholder="כתובת מייל" aria-label="כתובת מייל" autocomplete="email" dir="rtl" />
+        <input type="email" id="r-email-input" class="email-input" placeholder="מייל (לא חובה) — לקבלת סיכום החישוב" aria-label="כתובת מייל, לא חובה" autocomplete="email" dir="rtl" />
         <input type="text" id="r-website" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" />
         <label class="consent-row"><input type="checkbox" id="r-consent" /><span>אני מאשר/ת לצרפתי ייעוץ משכנתאות ופיננסים לשמור את הפרטים שמסרתי ולחזור אליי בנושא הבדיקה. <a href="privacy.html" target="_blank" rel="noopener">מדיניות פרטיות</a></span></label>
-        <button class="email-btn" onclick="sendPdfEmail('refi')">קבלו ניתוח אישי + סיכום למייל</button>
+        <button class="email-btn" onclick="sendPdfEmail('refi')">לבדיקה אישית ללא עלות ←</button>
+        <div class="trust-line">✔ יועץ משכנתאות עצמאי — לא מטעם בנק</div>
         <div class="email-hint">🔒 הפרטים נשמרים אצלנו ולא מועברים לגורם אחר לצורכי שיווק</div>
         <div class="email-status" id="r-email-status"></div>
       </div>
@@ -989,6 +992,7 @@ function anim(el, txt) {
 const LAST = { purchase: null, general: null, refi: null };
 const LTV_LABELS = { '0.75': 'דירה ראשונה', '0.7': 'דירה חליפית', '0.5': 'דירה להשקעה' };
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+const rangeTxt = v => fmt(Math.round(v * 0.97 / 10) * 10) + '–' + fmt(Math.round(v * 1.03 / 10) * 10) + ' ₪';
 function setMsg(id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt || ''; }
 function track(name, params) { try { if (window.gtag) gtag('event', name, params || {}); } catch (e) {} }
 
@@ -1024,7 +1028,7 @@ function setPurpose(btn) {
   track('select_track', { track: p });
   if (!setPurpose._silent) {
     const panel = $('world-' + p);
-    if (panel && window.innerWidth <= 900) setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    if (panel) setTimeout(() => { if (panel.getBoundingClientRect().top > window.innerHeight * 0.6) panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
   }
 }
 
@@ -1082,6 +1086,12 @@ function calcRefi() {
     LAST.refi = null;
     return;
   }
+  if (currentPayment * termYears * 12 < balance) {
+    setMsg('refi-term-msg', 'ההחזר החודשי כפול מספר החודשים שנותרו נמוך מהיתרה — כדאי לבדוק את הנתונים (אולי התקופה הנותרת ארוכה יותר?)');
+    document.getElementById('refi-results')?.classList.remove('visible');
+    LAST.refi = null;
+    return;
+  }
 
   // Same per-100K table as the purchase calculator
   const newPayment = (balance / 100000) * (TERM_RATE_PER_HK[refiNewTerm] || TERM_RATE_PER_HK[30]);
@@ -1103,12 +1113,13 @@ function calcRefi() {
     document.getElementById('refi-r-total-save').textContent = fmt(-totalSave) + ' ₪';
     totalCard.classList.remove('saving'); totalCard.classList.add('neutral');
   } else {
-    document.getElementById('refi-r-total-label').textContent = 'חיסכון כולל לאורך חיי המשכנתה';
-    document.getElementById('refi-r-total-save').textContent = '+' + fmt(totalSave) + ' ₪';
+    document.getElementById('refi-r-total-label').textContent = 'חיסכון כולל משוער לאורך חיי המשכנתה';
+    document.getElementById('refi-r-total-save').textContent = 'עד כ-' + fmt(Math.round(totalSave / 1000) * 1000) + ' ₪';
     totalCard.classList.add('saving'); totalCard.classList.remove('neutral');
   }
   document.getElementById('refi-r-total-sub').textContent =
-    'סה״כ תשלומים: ' + fmt(totalCurrent) + ' ₪ היום מול ' + fmt(totalNew) + ' ₪ אחרי מחזור';
+    'סה״כ תשלומים: ' + fmt(totalCurrent) + ' ₪ היום מול ' + fmt(totalNew) + ' ₪ אחרי מחזור' +
+    (refiNewTerm < termYears ? ' · כולל קיצור התקופה מ-' + termYears + ' ל-' + refiNewTerm + ' שנה' : refiNewTerm > termYears ? ' · כולל הארכת התקופה מ-' + termYears + ' ל-' + refiNewTerm + ' שנה' : '');
 
   const note = document.getElementById('refi-note');
   let msg = '';
@@ -1254,7 +1265,7 @@ function calcPurchase() {
       ['הון עצמי נדרש', fmt(Math.max(pDisplayPrice - mortgage, 0)) + ' ₪'],
       ['אחוז מימון (LTV)', pLtvPct + '%'],
       ['תקופה', pTermLabel],
-      ['החזר חודשי משוער', $('p-res-payment').textContent.trim()],
+      ['החזר חודשי משוער', rangeTxt(payment)],
       ['הכנסה פנויה נדרשת', fmt(income) + ' ₪'],
     ],
     warning: warn.textContent,
@@ -1305,7 +1316,7 @@ $('p-main-input').addEventListener('input',()=>{
   const raw=parseV($('p-main-input').value);
   if(raw>0){ $('p-main-input').value=fmt(raw); const c=P_MODES[pMode]; $('p-main-slider').value=Math.min(Math.max(raw,c.min),c.max); updatePGrad(raw); calcPurchase(); }
 });
-$('p-main-input').addEventListener('focus',()=>{ $('p-main-input').value=parseV($('p-main-input').value)||''; });
+$('p-main-input').addEventListener('focus', () => { const el = $('p-main-input'); el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
 $('p-main-input').addEventListener('blur',()=>{
   const raw=parseV($('p-main-input').value); const c=P_MODES[pMode]; const val=raw>0?raw:c.def;
   $('p-main-input').value=fmt(val); $('p-main-slider').value=Math.min(Math.max(val,c.min),c.max); updatePGrad(val); calcPurchase();
@@ -1338,6 +1349,7 @@ function updateGSliderGrad(val) {
 function calcGeneral() {
   const loan = parseV($('g-main-input').value);
   if (!loan) return;
+  const gv = {};
 
   // Property value (optional) for LTV
   const propEl = $('g-property-input');
@@ -1353,6 +1365,7 @@ function calcGeneral() {
     const rate = getGRate();
     const payment = shpitzer(loan, rate, gTerm);
     const income = payment / 0.4;
+    gv.payment = payment; gv.income = income;
     anim($('g-res-loan'), fmt(loan)+' ₪');
     $('g-res-loan-sub').textContent = getGSubLabel();
     setRange($('g-res-payment'), payment);
@@ -1373,6 +1386,7 @@ function calcGeneral() {
     const monthlyPayment = loan * monthlyRate;
     const total12 = monthlyPayment * 12;
     const total24 = monthlyPayment * 24;
+    Object.assign(gv, { monthly: monthlyPayment, total12, total24 });
     anim($('g-grace-loan'),    fmt(loan)+' ₪');
     setRange($('g-grace-monthly'), monthlyPayment);
     anim($('g-grace-total12'), fmt(total12)+' ₪');
@@ -1394,6 +1408,7 @@ function calcGeneral() {
     const total24 = loan * Math.pow(1+monthlyRate, 24);
     const interest12 = total12 - loan;
     const interest24 = total24 - loan;
+    Object.assign(gv, { total12, total24 });
     anim($('g-balloon-loan'),     fmt(loan)+' ₪');
     anim($('g-balloon-total12'),  fmt(total12)+' ₪');
     anim($('g-balloon-total24'),  fmt(total24)+' ₪');
@@ -1427,6 +1442,8 @@ function calcGeneral() {
     const ltv = loan / propVal * 100;
     if (gRank === 1 && gLender === 'bank' && ltv > 50.05) {
       wmsg = '<strong>מעל תקרת המימון:</strong> בהלוואה בנקאית לכל מטרה המימון מוגבל בדרך כלל ל-50% משווי הנכס — עד כ-' + fmt(propVal * 0.5) + ' ₪ על נכס בשווי ' + fmt(propVal) + ' ₪. אופיר יבדוק איתך את האפשרויות.';
+    } else if (gTrack === 'balloon' && gv.total24 / propVal * 100 > 70.05 && ltv <= 70.05) {
+      wmsg = '<strong>שים לב:</strong> בבלון הריבית מצטברת על הקרן, ואחרי 24 חודשים החוב יגיע לכ-' + (gv.total24 / propVal * 100).toFixed(1) + '% משווי הנכס. אופיר יבדוק איתך את משך ההלוואה המתאים.';
     } else if (ltv > 70.05) {
       wmsg = '<strong>מימון גבוה:</strong> הלוואה של יותר מ-70% משווי הנכס דורשת בדיקה פרטנית מול הגופים המממנים. אופיר יבדוק אם זה אפשרי במקרה שלך.';
     }
@@ -1445,11 +1462,11 @@ function calcGeneral() {
   ];
   let results;
   if (gTrack === 'shpitzer') {
-    results = [['סכום הלוואה', fmt(loan) + ' ₪'], ['תקופה', gTerm + ' שנה'], ['החזר חודשי משוער', $('g-res-payment').textContent.trim()], ['הכנסה פנויה נדרשת', $('g-res-income').textContent.trim()]];
+    results = [['סכום הלוואה', fmt(loan) + ' ₪'], ['תקופה', gTerm + ' שנה'], ['החזר חודשי משוער', rangeTxt(gv.payment)], ['הכנסה פנויה נדרשת', fmt(gv.income) + ' ₪']];
   } else if (gTrack === 'grace') {
-    results = [['סכום הלוואה', fmt(loan) + ' ₪'], ['מסלול', 'גרייס — ריבית בלבד'], ['תשלום חודשי משוער', $('g-grace-monthly').textContent.trim()], ['סך ריבית ל-12 חודשים', $('g-grace-total12').textContent.trim()], ['סך ריבית ל-24 חודשים', $('g-grace-total24').textContent.trim()]];
+    results = [['סכום הלוואה', fmt(loan) + ' ₪'], ['מסלול', 'גרייס — ריבית בלבד'], ['תשלום חודשי משוער', rangeTxt(gv.monthly)], ['סך ריבית ל-12 חודשים', fmt(gv.total12) + ' ₪'], ['סך ריבית ל-24 חודשים', fmt(gv.total24) + ' ₪']];
   } else {
-    results = [['סכום הלוואה', fmt(loan) + ' ₪'], ['מסלול', 'בלון מלא — הכל בסוף התקופה'], ['לפירעון אחרי 12 חודשים', $('g-balloon-total12').textContent.trim()], ['לפירעון אחרי 24 חודשים', $('g-balloon-total24').textContent.trim()]];
+    results = [['סכום הלוואה', fmt(loan) + ' ₪'], ['מסלול', 'בלון מלא — הכל בסוף התקופה'], ['לפירעון אחרי 12 חודשים', fmt(gv.total12) + ' ₪'], ['לפירעון אחרי 24 חודשים', fmt(gv.total24) + ' ₪']];
   }
   if (hasProperty) results.push(['אחוז מימון (LTV)', (loan / propVal * 100).toFixed(1) + '%']);
   LAST.general = { inputs, results, warning: warn.textContent };
@@ -1529,7 +1546,7 @@ $('g-main-input').addEventListener('input',()=>{
   const raw=parseV($('g-main-input').value);
   if(raw>0){ $('g-main-input').value=fmt(raw); $('g-main-slider').value=Math.min(Math.max(raw,150000),10000000); updateGSliderGrad(raw); calcGeneral(); }
 });
-$('g-main-input').addEventListener('focus',()=>{ $('g-main-input').value=parseV($('g-main-input').value)||''; });
+$('g-main-input').addEventListener('focus', () => { const el = $('g-main-input'); el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
 $('g-main-input').addEventListener('blur',()=>{
   const raw=parseV($('g-main-input').value); const val=raw>0?raw:500000;
   $('g-main-input').value=fmt(val); $('g-main-slider').value=Math.min(Math.max(val,150000),10000000); updateGSliderGrad(val); calcGeneral();
@@ -1552,7 +1569,7 @@ if (pPropInput) {
     if (raw > 0) { pPropInput.value = fmt(raw); }
     calcPurchase();
   });
-  pPropInput.addEventListener('focus', () => { pPropInput.value = parseV(pPropInput.value) || ''; });
+  pPropInput.addEventListener('focus', () => { const el = pPropInput; el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
   pPropInput.addEventListener('blur', () => {
     const raw = parseV(pPropInput.value);
     if (raw > 0) pPropInput.value = fmt(raw);
@@ -1592,9 +1609,10 @@ const gPropInput = $('g-property-input');
 if (gPropInput) {
   gPropInput.addEventListener('input', () => {
     const raw = parseV(gPropInput.value);
-    if (raw > 0) { gPropInput.value = fmt(raw); calcGeneral(); }
+    if (raw > 0) gPropInput.value = fmt(raw);
+    calcGeneral();
   });
-  gPropInput.addEventListener('focus', () => { gPropInput.value = parseV(gPropInput.value) || ''; });
+  gPropInput.addEventListener('focus', () => { const el = gPropInput; el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
   gPropInput.addEventListener('blur', () => {
     const raw = parseV(gPropInput.value);
     if (raw > 0) gPropInput.value = fmt(raw);
@@ -1654,6 +1672,7 @@ function getSourceRows() {
     const b = document.querySelector(`[data-purpose="${t}"]`);
     if (b) { setPurpose._silent = true; setPurpose(b); setPurpose._silent = false; }
   }
+  if (t) setTimeout(() => { const w = document.querySelector('.world-panel.visible, #world-refi.visible'); if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
 })();
 
 // ── Analytics: first interaction per track, WhatsApp clicks ──
@@ -1694,7 +1713,7 @@ async function sendPdfEmail(world) {
 
   if (fullName.length < 2) return err('נא להכניס שם מלא', nameEl);
   if (!phone) return err('נא להכניס מספר נייד תקין, למשל 050-1234567', phoneEl);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err('נא להכניס כתובת מייל תקינה', emailEl);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err('כתובת המייל לא תקינה — אפשר גם להשאיר ריק', emailEl);
   if (!consentEl.checked) return err('כדי שנחזור אליך, יש לאשר את תנאי יצירת הקשר', consentEl);
 
   const data = LAST[world];
@@ -1714,7 +1733,7 @@ async function sendPdfEmail(world) {
       body: JSON.stringify({
         fullName, phone, email, world, consent: true,
         website: hpEl ? hpEl.value : '',
-        elapsedMs: captureDiv.dataset.t0 ? Date.now() - Number(captureDiv.dataset.t0) : null,
+        elapsedMs: Math.round(performance.now()),
         rows: data.results, ownerRows, source: getSourceRows(),
       }),
     });
@@ -1727,7 +1746,7 @@ async function sendPdfEmail(world) {
     const first = fullName.split(/\s+/)[0];
     statusEl.className = 'email-status success';
     statusEl.innerHTML = '';
-    statusEl.append(`תודה ${first}! הפרטים התקבלו — אופיר יחזור אליך בהקדם.` + (out.clientMail === false ? '' : ' סיכום החישוב נשלח גם למייל שלך.'));
+    statusEl.append(`תודה ${first}! הפרטים התקבלו — אופיר יחזור אליך בהקדם.` + (email && out.clientMail !== false ? ' סיכום החישוב נשלח גם למייל שלך.' : ''));
     statusEl.append(document.createElement('br'));
     const wa = document.createElement('a');
     wa.className = 'wa-after'; wa.target = '_blank'; wa.rel = 'noopener';
@@ -1735,11 +1754,14 @@ async function sendPdfEmail(world) {
     wa.textContent = '💬 רוצה לדבר כבר עכשיו? וואטסאפ';
     statusEl.append(wa);
     emailEl.value = ''; nameEl.value = ''; phoneEl.value = ''; consentEl.checked = false;
+    captureDiv.classList.add('done');
+    statusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
   } catch (e) {
     err('לא הצלחנו לשלוח כרגע. אפשר לנסות שוב או לפנות ישירות בוואטסאפ 054-499-8889');
   }
 
-  btnEl.textContent = 'קבלו ניתוח אישי + סיכום למייל';
+  btnEl.textContent = 'לבדיקה אישית ללא עלות ←';
   btnEl.disabled = false;
 }
 </script>
@@ -1793,8 +1815,18 @@ async function sendPdfEmail(world) {
   .wa-float { bottom:16px; right:12px; padding:11px 16px 11px 14px; }
   body { padding-bottom:76px; }
   .wa-float-text { font-size:12px; }
+  .wa-float.compact { padding:13px; gap:0; }
+  .wa-float.compact .wa-float-text { display:none; }
 }
 </style>
+<script>
+// On phones, shrink the WhatsApp button to an icon while the visitor works in the calculator
+(function () {
+  const wa = document.querySelector('.wa-float'); if (!wa) return;
+  const upd = () => wa.classList.toggle('compact', window.innerWidth <= 580 && window.scrollY > 300);
+  window.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); upd();
+})();
+</script>
 
 </body>
 </html>
