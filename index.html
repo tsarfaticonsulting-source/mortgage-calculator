@@ -266,6 +266,10 @@
   #g-ltv-warn { margin: 0 36px 14px; }
   .credit-warn { display: block; margin-top: 6px; font-weight: 700; color: var(--mid); }
   .balloon-zero { font-size: 14px !important; font-weight: 700; color: #fff !important; }
+  .g-reviews { background:#f8fbfa; border:1.5px solid rgba(26,92,82,.14); border-radius:12px; padding:10px 14px; display:flex; flex-direction:column; gap:6px; direction:rtl; }
+  .g-reviews-head { font-size:13.5px; font-weight:700; color:var(--teal-dark); text-decoration:none; text-align:center; padding:4px 0; }
+  .g-reviews-head:hover { text-decoration:underline; }
+  .g-quote { font-size:13px; color:var(--mid); line-height:1.6; text-align:right; }
   .trust-line { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--teal-dark); font-weight: 500; direction: rtl; margin: -2px 0 2px; }
   .email-capture.done > :not(.email-status) { display: none !important; }
   .email-capture.done .email-status { font-size: 15px; padding: 8px 0; }
@@ -1623,6 +1627,32 @@ if (gPropInput) {
 
 <!-- EMAIL + PDF LOGIC -->
 <script>
+// ── Google reviews: fill in to show them above every lead form ──
+const GOOGLE_REVIEWS = {
+  url: '',        // link to the Google reviews page
+  rating: '',     // e.g. '5.0'
+  count: '',      // e.g. '27'
+  quotes: [],     // e.g. [{ text: 'ליווי מקצועי מההתחלה ועד הסוף', name: 'דנה כ.' }]
+};
+(function renderReviews() {
+  if (!GOOGLE_REVIEWS.url) return;
+  document.querySelectorAll('.email-capture .lead-title').forEach(title => {
+    const box = document.createElement('div');
+    box.className = 'g-reviews';
+    const head = document.createElement('a');
+    head.className = 'g-reviews-head'; head.href = GOOGLE_REVIEWS.url; head.target = '_blank'; head.rel = 'noopener';
+    head.textContent = '⭐⭐⭐⭐⭐ ' + (GOOGLE_REVIEWS.rating ? GOOGLE_REVIEWS.rating + ' ' : '') + 'בגוגל' + (GOOGLE_REVIEWS.count ? ' · ' + GOOGLE_REVIEWS.count + ' ביקורות' : '') + ' — לקריאת הביקורות ←';
+    head.addEventListener('click', () => track('reviews_click', {}));
+    box.append(head);
+    GOOGLE_REVIEWS.quotes.slice(0, 3).forEach(q => {
+      const qe = document.createElement('div'); qe.className = 'g-quote';
+      qe.textContent = '“' + q.text + '”' + (q.name ? ' — ' + q.name : '');
+      box.append(qe);
+    });
+    title.after(box);
+  });
+})();
+
 // ── Campaign source (UTM / click ids), kept for the visit ──
 (function captureSource() {
   try {
