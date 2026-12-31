@@ -1071,6 +1071,19 @@ document.addEventListener('mouseup', e => {
   if (el && el._selectOnUp) { e.preventDefault(); el.select(); el._selectOnUp = false; }
 });
 document.addEventListener('keydown', e => { if (e.target) { e.target._selectOnUp = false; clearTimeout(e.target._selTimer); } }, true);
+// Adding thousands separators moves the cursor to the end; put it back after the same digit
+const isAmount = el => el && el.matches && el.matches('.main-input, .refi-input');
+document.addEventListener('input', e => {
+  const el = e.target; if (!isAmount(el) || el.selectionStart == null) return;
+  el._digitsBefore = el.value.slice(0, el.selectionStart).replace(/\D/g, '').length;
+}, true);
+document.addEventListener('input', e => {
+  const el = e.target; if (!isAmount(el) || el._digitsBefore == null || document.activeElement !== el) return;
+  let n = el._digitsBefore, pos = 0;
+  while (pos < el.value.length && n > 0) { if (/\d/.test(el.value[pos])) n--; pos++; }
+  try { el.setSelectionRange(pos, pos); } catch (err) {}
+  el._digitsBefore = null;
+});
 
 // Last calculation per track — used for the lead email (never read back from hidden DOM)
 const LAST = { purchase: null, general: null, refi: null };
