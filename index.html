@@ -16,7 +16,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;900&display=swap" rel="stylesheet">
 <!-- Google Analytics -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-GTSNJV3DW2"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
@@ -24,6 +23,9 @@
   window.COOKIE_CHOICE = (function () { try { return localStorage.getItem('cookie_consent'); } catch (e) { return null; } })();
   gtag('consent', 'default', { analytics_storage: COOKIE_CHOICE === 'granted' ? 'granted' : 'denied',
     ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GTSNJV3DW2"></script>
+<script>
   gtag('js', new Date());
   gtag('config', 'G-GTSNJV3DW2');
 </script>
@@ -2095,17 +2097,23 @@ async function sendPdfEmail(world) {
 <script>
 (function () {
   const bar = document.getElementById('cookie-bar');
+  const show = on => {
+    bar.hidden = !on;
+    const wa = document.querySelector('.wa-float');
+    if (wa) wa.style.bottom = on ? (bar.offsetHeight + 10) + 'px' : '';
+  };
   const choose = v => {
     try { localStorage.setItem('cookie_consent', v); } catch (e) {}
     window.COOKIE_CHOICE = v;
     if (window.gtag) gtag('consent', 'update', { analytics_storage: v });
     if (v === 'granted' && window.loadPixel) window.loadPixel();
-    bar.hidden = true;
+    if (window.fbq) fbq('consent', v === 'granted' ? 'grant' : 'revoke');
+    show(false);
   };
   document.getElementById('cookie-yes').onclick = () => choose('granted');
   document.getElementById('cookie-no').onclick = () => choose('denied');
-  window.openCookieSettings = () => { bar.hidden = false; };
-  if (!window.COOKIE_CHOICE) bar.hidden = false;
+  window.openCookieSettings = () => show(true);
+  if (!window.COOKIE_CHOICE) show(true);
 })();
 </script>
 </body>
