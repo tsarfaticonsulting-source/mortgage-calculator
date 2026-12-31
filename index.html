@@ -20,16 +20,22 @@
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
+  // Consent Mode: no analytics/ads cookies until the visitor agrees
+  window.COOKIE_CHOICE = (function () { try { return localStorage.getItem('cookie_consent'); } catch (e) { return null; } })();
+  gtag('consent', 'default', { analytics_storage: COOKIE_CHOICE === 'granted' ? 'granted' : 'denied',
+    ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
   gtag('js', new Date());
   gtag('config', 'G-GTSNJV3DW2');
 </script>
 <!-- Meta Pixel: paste the Pixel ID between the quotes to turn it on -->
 <script>
   window.META_PIXEL_ID = '';
-  if (window.META_PIXEL_ID) {
+  window.loadPixel = function () {
+    if (!window.META_PIXEL_ID || window.fbq) return;
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     fbq('init', window.META_PIXEL_ID); fbq('track', 'PageView');
-  }
+  };
+  if (window.COOKIE_CHOICE === 'granted') window.loadPixel();
 </script>
 <style>
   :root {
@@ -970,7 +976,7 @@
 </div>
 
 <footer>
-  צרפתי ייעוץ משכנתאות ופיננסים · 054-499-8889 · <a href="privacy.html">מדיניות פרטיות</a><br>
+  צרפתי ייעוץ משכנתאות ופיננסים · 054-499-8889 · <a href="privacy.html">מדיניות פרטיות</a> · <a href="#" onclick="openCookieSettings(); return false;">הגדרות עוגיות</a><br>
   המחשבון מציג הערכות ראשוניות בלבד ואינו מהווה הצעה או התחייבות למתן אשראי.
 </footer>
 
@@ -1053,13 +1059,16 @@ function anim(el, txt) {
 // (Selecting on focus alone is undone by the mouse/touch release that follows.)
 document.addEventListener('focusin', e => {
   const el = e.target;
-  if (el.matches && el.matches('.main-input, .refi-input')) { el._selectOnUp = true; setTimeout(() => el.select(), 0); }
+  if (el.matches && el.matches('.main-input, .refi-input')) {
+    el._selectOnUp = true; clearTimeout(el._selTimer);
+    el._selTimer = setTimeout(() => { if (document.activeElement === el) el.select(); }, 0);
+  }
 });
 document.addEventListener('mouseup', e => {
   const el = e.target;
   if (el && el._selectOnUp) { e.preventDefault(); el.select(); el._selectOnUp = false; }
 });
-document.addEventListener('keydown', e => { if (e.target) e.target._selectOnUp = false; }, true);
+document.addEventListener('keydown', e => { if (e.target) { e.target._selectOnUp = false; clearTimeout(e.target._selTimer); } }, true);
 
 // Last calculation per track — used for the lead email (never read back from hidden DOM)
 const LAST = { purchase: null, general: null, refi: null };
@@ -1463,7 +1472,7 @@ $('p-main-input').addEventListener('input',()=>{
   if(raw>0){ $('p-main-input').value=fmt(raw); const c=P_MODES[pMode]; $('p-main-slider').value=Math.min(Math.max(raw,c.min),c.max); updatePGrad(raw); }
   calcPurchase.typing = true; calcPurchase(); calcPurchase.typing = false;
 });
-$('p-main-input').addEventListener('focus', () => { const el = $('p-main-input'); el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
+$('p-main-input').addEventListener('focus', () => { const el = $('p-main-input'); el.value = parseV(el.value) || ''; });
 $('p-main-input').addEventListener('blur',()=>{
   const raw=parseV($('p-main-input').value); const c=P_MODES[pMode]; const val=raw>0?raw:c.def;
   $('p-main-input').value=fmt(val); $('p-main-slider').value=Math.min(Math.max(val,c.min),c.max); updatePGrad(val); calcPurchase();
@@ -1720,7 +1729,7 @@ $('g-main-input').addEventListener('input',()=>{
   if(raw>0){ $('g-main-input').value=fmt(raw); $('g-main-slider').value=Math.min(Math.max(raw,150000),10000000); updateGSliderGrad(raw); }
   calcGeneral.typing = true; calcGeneral(); calcGeneral.typing = false;
 });
-$('g-main-input').addEventListener('focus', () => { const el = $('g-main-input'); el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
+$('g-main-input').addEventListener('focus', () => { const el = $('g-main-input'); el.value = parseV(el.value) || ''; });
 $('g-main-input').addEventListener('blur',()=>{
   const raw=parseV($('g-main-input').value); const val=raw>0?raw:500000;
   $('g-main-input').value=fmt(val); $('g-main-slider').value=Math.min(Math.max(val,150000),10000000); updateGSliderGrad(val); calcGeneral();
@@ -1748,7 +1757,7 @@ if (pPropInput) {
     if (raw > 0) { pPropInput.value = fmt(raw); }
     calcPurchase();
   });
-  pPropInput.addEventListener('focus', () => { const el = pPropInput; el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
+  pPropInput.addEventListener('focus', () => { const el = pPropInput; el.value = parseV(el.value) || ''; });
   pPropInput.addEventListener('blur', () => {
     const raw = parseV(pPropInput.value);
     if (raw > 0) pPropInput.value = fmt(raw);
@@ -1787,7 +1796,7 @@ fetch('/.netlify/functions/get-prime')
 const gExistInput = $('g-existing-input');
 if (gExistInput) {
   gExistInput.addEventListener('input', () => { const raw = parseV(gExistInput.value); gExistInput.value = raw > 0 ? fmt(raw) : ''; calcGeneral(); });
-  gExistInput.addEventListener('focus', () => { const el = gExistInput; el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
+  gExistInput.addEventListener('focus', () => { const el = gExistInput; el.value = parseV(el.value) || ''; });
   gExistInput.addEventListener('blur', () => { const raw = parseV(gExistInput.value); gExistInput.value = raw > 0 ? fmt(raw) : ''; calcGeneral(); });
 }
 
@@ -1799,7 +1808,7 @@ if (gPropInput) {
     if (raw > 0) gPropInput.value = fmt(raw);
     calcGeneral();
   });
-  gPropInput.addEventListener('focus', () => { const el = gPropInput; el.value = parseV(el.value) || ''; setTimeout(() => el.select(), 0); });
+  gPropInput.addEventListener('focus', () => { const el = gPropInput; el.value = parseV(el.value) || ''; });
   gPropInput.addEventListener('blur', () => {
     const raw = parseV(gPropInput.value);
     if (raw > 0) gPropInput.value = fmt(raw);
@@ -2051,7 +2060,7 @@ async function sendPdfEmail(world) {
   .wa-float { bottom:16px; right:12px; padding:11px 16px 11px 14px; }
   body { padding-bottom:76px; }
   .wa-float-text { font-size:12px; }
-  .wa-float.compact { padding:12px; gap:0; bottom:10px; right:8px; }
+  .wa-float.compact { padding:12px; gap:0; bottom:10px; right:auto; left:8px; }
   .wa-float.compact .wa-float-text { display:none; }
 }
 </style>
@@ -2064,5 +2073,40 @@ async function sendPdfEmail(world) {
 })();
 </script>
 
+
+<!-- Cookie consent -->
+<div id="cookie-bar" role="dialog" aria-label="הסכמה לעוגיות" hidden>
+  <p>אנחנו משתמשים בעוגיות כדי להבין איך משתמשים במחשבון (Google Analytics). המחשבון עובד גם בלי. <a href="privacy.html#cookies" target="_blank" rel="noopener">פרטים</a></p>
+  <div class="cookie-btns">
+    <button type="button" id="cookie-yes">מאשר/ת</button>
+    <button type="button" id="cookie-no">רק הכרחיות</button>
+  </div>
+</div>
+<style>
+#cookie-bar { position:fixed; left:0; right:0; bottom:0; z-index:10000; background:#fff; border-top:2px solid var(--teal); box-shadow:0 -4px 18px rgba(0,0,0,.12); padding:12px 16px; display:flex; gap:12px; align-items:center; justify-content:center; flex-wrap:wrap; direction:rtl; font-family:'Heebo',sans-serif; }
+#cookie-bar[hidden] { display:none; }
+#cookie-bar p { margin:0; font-size:13px; color:var(--dark); line-height:1.5; max-width:620px; }
+#cookie-bar a { color:var(--teal-dark); font-weight:700; }
+.cookie-btns { display:flex; gap:8px; }
+.cookie-btns button { font-family:inherit; font-size:13px; font-weight:700; border-radius:10px; padding:9px 16px; cursor:pointer; }
+#cookie-yes { background:var(--teal); color:#fff; border:none; }
+#cookie-no { background:#fff; color:var(--teal-dark); border:1.5px solid var(--teal); }
+</style>
+<script>
+(function () {
+  const bar = document.getElementById('cookie-bar');
+  const choose = v => {
+    try { localStorage.setItem('cookie_consent', v); } catch (e) {}
+    window.COOKIE_CHOICE = v;
+    if (window.gtag) gtag('consent', 'update', { analytics_storage: v });
+    if (v === 'granted' && window.loadPixel) window.loadPixel();
+    bar.hidden = true;
+  };
+  document.getElementById('cookie-yes').onclick = () => choose('granted');
+  document.getElementById('cookie-no').onclick = () => choose('denied');
+  window.openCookieSettings = () => { bar.hidden = false; };
+  if (!window.COOKIE_CHOICE) bar.hidden = false;
+})();
+</script>
 </body>
 </html>
